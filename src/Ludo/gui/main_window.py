@@ -153,11 +153,9 @@ class MainWindow(QMainWindow):
     @Slot()
     def _start_new_game(self) -> None:
         """Apply the roster selected in the sidebar and start a fresh game."""
-        count = self._sidebar.selected_player_count
-        if count == len(self.controller.state.players):
-            self.controller.new_game()
-        else:
-            self.controller.new_game(tuple(PlayerColor)[:count])
+        count = self._sidebar.selected_player_count   # number of humans
+        colors = tuple(PlayerColor)                   # always 4 seats
+        self.controller.new_game(colors, bot_colors=colors[count:])
 
     @Slot(str)
     def _announce_winner(self, color_name: str) -> None:

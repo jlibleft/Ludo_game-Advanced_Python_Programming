@@ -2,12 +2,15 @@
 
 from collections.abc import Sequence
 
-from PySide6.QtCore import QObject, Signal, Slot
+from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
 from Ludo.core.exceptions import GameError
 from Ludo.core.game import GameEngine
-from Ludo.core.player import PlayerColor
+from Ludo.core.player import PlayerColor, PlayerRole
 from Ludo.core.state import GameState
+from Ludo.core.bot import Bot  
+
+BOT_DELAY_MS = 1500
 
 __all__ = ("GameController",)
 
@@ -31,6 +34,12 @@ class GameController(QObject):
         self._engine = engine if engine is not None else GameEngine()
         self._reset_feedback()
         self._message = self._turn_prompt()
+        self._bot_timer = QTimer(self)
+        self._bot_timer.setSingleShot(True)
+        self._bot_timer.setInterval(BOT_DELAY_MS)
+        self._bot_timer.timeout.connect(self._play_bot_step)
+        self.updated.connect(self._schedule_bot)
+        self._schedule_bot()
 
     @property
     def state(self) -> GameState:
@@ -42,21 +51,25 @@ class GameController(QObject):
         return self._engine.state
 
     @property
-    def can_roll(self) -> bool:
-        """Expose the engine's roll permission for the dice button.
+    def is_bot_turn(self) -> bool:
+        """Return True when the game is active and the current player is a bot."""
+        return (
+            self.state.winner is None
+            and self.state.active_player.role == PlayerRole.BOT
+        )
 
-        Returns:
-            True when the engine currently permits rolling.
-        """
+    @property
+    def can_roll(self) -> bool:
+        """Allow manual rolling only during a human player's turn."""
+        if self.is_bot_turn:
+            return False
         return self._engine.can_roll
 
     @property
     def legal_moves(self) -> tuple[int, ...]:
-        """Find pawn IDs that the engine currently permits selecting.
-
-        Returns:
-            Legal active-player pawn IDs, or an empty tuple.
-        """
+        """Expose selectable pawn IDs only during a human player's turn."""
+        if self.is_bot_turn:
+            return ()
         return self._engine.legal_moves()
 
     @property
@@ -98,6 +111,8 @@ class GameController(QObject):
     @Slot()
     def roll_dice(self) -> None:
         """Ask the engine to roll and report its move or turn outcome."""
+        if self.is_bot_turn:
+            return
         roller = self.state.active_player.color
         try:
             rolled_value = self._engine.roll_dice()
@@ -132,6 +147,8 @@ class GameController(QObject):
             color_name: The clicked pawn owner's lowercase color name.
             pawn_id: The clicked pawn ID, from 0 to 3.
         """
+        if self.is_bot_turn:
+            return
         before = self.state
         mover = before.active_player.color
         if color_name != mover.value:
@@ -166,7 +183,8 @@ class GameController(QObject):
 
     @Slot(object)
     def new_game(
-        self, colors: Sequence[PlayerColor | str] | None = None
+        self, colors: Sequence[PlayerColor | str] | None = None,
+        bot_colors=()
     ) -> None:
         """Start a new game, allowing the engine to validate the roster.
 
@@ -177,13 +195,14 @@ class GameController(QObject):
             if colors is None:
                 self._engine.reset()
             else:
-                self._engine.new_game(colors)
+                self._engine.new_game(colors, bot_colors)
         except GameError as error:
             self._reject(error)
             return
         self._reset_feedback()
         self._message = f"New game. {self._turn_prompt()}"
         self.updated.emit()
+        self._schedule_bot()
 
     def load_state(self, state: GameState) -> None:
         """Replace the playable game with a validated in-memory snapshot.
@@ -252,3 +271,41 @@ class GameController(QObject):
                 if not old_pawn.in_base and new_pawn.in_base:
                     captured_count += 1
         return captured_count
+
+    def _schedule_bot(self) -> None:
+        """Queue the next bot action if it is a bot's turn."""
+        if self.is_bot_turn and not self._bot_timer.isActive():
+            self._bot_timer.start()
+
+    @Slot()
+    def _play_bot_step(self) -> None:
+        """Perform one bot action (a roll or a move), then publish it."""
+        if not self.is_bot_turn:
+            return
+        player = self.state.active_player
+        color = player.color
+        try:
+            if self._engine.can_roll:
+                value = self._engine.roll_dice()
+                self._last_roll = value
+                self._last_roller = color
+                self._selected_pawn = None
+                self._message = f"{color.value.title()} (bot) rolled {value}."
+            else:
+                roll = self.state.pending_roll
+                legal = self._engine.legal_moves()  # engine, not self.legal_moves
+                pawn_id = Bot.choose_pawn(player, roll, legal)
+                before = self.state
+                self._engine.move_pawn(pawn_id)
+                self._selected_pawn = (color, pawn_id)
+                captured = self._capture_count(before, self.state, color)
+                self._message = f"{color.value.title()} (bot) moved pawn {pawn_id + 1}."
+                if captured:
+                    self._message += f" Captured {captured}."
+        except GameError as error:
+            self._reject(error)
+            return
+        self.updated.emit()
+        if self.state.winner is not None:
+            self.game_won.emit(self.state.winner.value)
+        self._schedule_bot()

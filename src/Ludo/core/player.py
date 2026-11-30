@@ -18,17 +18,25 @@ class PlayerColor(StrEnum):
     GREEN = "green"
     YELLOW = "yellow"
 
+class PlayerRole(StrEnum):
+    """Determining whether a player is a human or a bot."""
+
+    HUMAN = "human"
+    BOT = "bot"
+
 
 @dataclass(frozen=True, slots=True)
 class Player:
     """A player with four ordered pawn IDs and a color-specific start."""
 
     color: PlayerColor
+    role : PlayerRole
     pawns: tuple[Pawn, ...] = field(
         default_factory=lambda: tuple(
             Pawn(pawn_id) for pawn_id in range(Board.PAWNS_PER_PLAYER)
         )
     )
+    
 
     def __post_init__(self) -> None:
         """Validate the color and four ordered pawn IDs."""

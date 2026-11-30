@@ -12,8 +12,9 @@ from Ludo.core.exceptions import (
     InvalidTurnError,
 )
 from Ludo.core.pawn import Pawn
-from Ludo.core.player import Player, PlayerColor
+from Ludo.core.player import Player, PlayerColor, PlayerRole
 from Ludo.core.state import GameState
+from Ludo.core.bot import Bot
 
 __all__ = ("Game", "GameEngine")
 
@@ -23,12 +24,8 @@ class GameEngine:
 
     MAX_DICE = Board.MAX_DICE
 
-    def __init__(
-        self,
-        colors: Sequence[PlayerColor | str] = tuple(PlayerColor),
-        *,
-        dice: Dice | None = None,
-    ) -> None:
+    def __init__(self, colors=tuple(PlayerColor), *, bot_colors=(), 
+    dice=None) -> None:
         """Create a fresh game with the selected player colors.
 
         Args:
@@ -38,7 +35,7 @@ class GameEngine:
                 None.
         """
         self._dice = dice if dice is not None else Dice()
-        self.new_game(colors)
+        self.new_game(colors, bot_colors)
 
     @classmethod
     def from_state(
@@ -100,25 +97,43 @@ class GameEngine:
         """
         return self._state.winner is None and self._state.pending_roll is None
 
-    def new_game(self, colors: Sequence[PlayerColor | str]) -> GameState:
-        """Replace the roster atomically; the first listed color starts.
-
-        Args:
-            colors: Two to four distinct PlayerColor values or lowercase
-                color names, in turn order.
-
-        Returns:
-            The new GameState with all pawns in base and no pending roll or
-            winner.
-        """
+    def new_game(
+        self,
+        colors: Sequence[PlayerColor | str],
+        bot_colors: Sequence[PlayerColor | str] = (),
+    ) -> GameState:
+        fill_bots_to_four = False
         if isinstance(colors, (str, bytes)):
             raise InvalidSetupError("Provide a sequence of 2 to 4 colors.")
         try:
-            players = tuple(Player(PlayerColor(color)) for color in colors)
+            parsed_colors = [PlayerColor(color) for color in colors]
+            bot_set = {PlayerColor(color) for color in bot_colors}
         except (TypeError, ValueError) as error:
             raise InvalidSetupError(
                 "Use red, blue, green or yellow."
             ) from error
+
+        if len(set(parsed_colors)) != len(parsed_colors):
+            raise InvalidSetupError("Colors must be distinct.")
+
+        if fill_bots_to_four:
+            for color in PlayerColor:
+                if len(parsed_colors) >= 4:
+                    break
+                if color not in parsed_colors:
+                    parsed_colors.append(color)
+                    bot_set.add(color)
+
+        if not (2 <= len(parsed_colors) <= 4):
+            raise InvalidSetupError("Provide a sequence of 2 to 4 colors.")
+
+        players = tuple(
+            Player(
+                color=color,
+                role=PlayerRole.BOT if color in bot_set else PlayerRole.HUMAN,
+            )
+            for color in parsed_colors
+        )
         state = GameState(players=players)
         self._state = state
         return state
@@ -207,6 +222,41 @@ class GameEngine:
         self._state = state
         return state
 
+    @property
+    def is_bot_turn(self) -> bool:
+        """Check whether the active player is controlled by a bot and the game is ongoing."""
+        if self._state.winner is not None or self.active_player is None:
+            return False
+        return self.active_player.role == PlayerRole.BOT
+
+    def step_bot(self) -> bool:
+        """Execute a single atomic bot action (either roll or move).
+
+        Returns:
+            True if the bot performed an action, False if it is not a bot's turn.
+        """
+        if not self.is_bot_turn:
+            return False
+
+        if self._state.pending_roll is None:
+            self.roll_dice()
+            return True
+
+        legal = self.legal_moves()
+        if not legal:
+
+            return True
+
+        chosen = Bot.choose_pawn(self.active_player,
+        self._state.pending_roll, legal)
+        self.move_pawn(chosen)
+        return True
+    
+    def on_tick(self):
+        if self.engine.is_bot_turn:
+            self.engine.step_bot()
+            self.refresh_view()
+
     def _players_after_capture(
         self, moved_player: Player, moved_pawn: Pawn
     ) -> tuple[Player, ...]:
@@ -242,6 +292,8 @@ class GameEngine:
                     updated_pawns.append(pawn)
                 players.append(replace(player, pawns=tuple(updated_pawns)))
         return tuple(players)
+
+    
 
     def _movable_pawns(self, roll: int) -> tuple[int, ...]:
         """Find active-player pawns with a legal destination for a roll.

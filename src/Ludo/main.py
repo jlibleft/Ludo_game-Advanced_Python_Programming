@@ -21,7 +21,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         The Qt event-loop exit code, normally 0 on successful shutdown.
     """
     application = create_application(sys.argv if argv is None else argv)
-    engine = GameEngine()
+    engine = GameEngine(
+    ["red", "blue", "green", "yellow"],
+    bot_colors=["blue", "green", "yellow"],)  
     window = MainWindow(engine=engine)
     window.show()
     return application.exec()
