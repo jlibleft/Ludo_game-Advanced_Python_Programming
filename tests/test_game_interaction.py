@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 from Ludo.core.dice import Dice
 from Ludo.core.game import GameEngine
 from Ludo.core.pawn import Pawn
-from Ludo.core.player import Player, PlayerColor
+from Ludo.core.player import Player, PlayerColor, PlayerRole
 from Ludo.core.state import GameState
 from Ludo.gui.main_window import MainWindow
 
@@ -298,8 +298,8 @@ def test_unplayable_six_keeps_the_extra_roll_without_enabling_pawn_clicks(
 @pytest.mark.parametrize(
     ("roll", "start", "active"),
     [
-        (3, 11, PlayerColor.BLUE),
-        (6, 8, PlayerColor.RED),
+        (3, 12, PlayerColor.BLUE),
+        (6, 9, PlayerColor.RED),
     ],
 )
 def test_capture_feedback_and_turn_outcome_come_from_the_engine(
@@ -313,13 +313,13 @@ def test_capture_feedback_and_turn_outcome_come_from_the_engine(
     Args:
         make_window: The game-window factory fixture.
         roll: The parametrized capturing dice result.
-        start: Initial moving-pawn progress, selected to land at 14.
+        start: Initial moving-pawn progress, selected to land at 15.
         active: The expected next active color after this roll.
     """
     window = make_window(_game([roll], ((start, -1, -1, -1), (1, 1, -1, -1))))
     _roll(window)
     _click_pawn(window, PlayerColor.RED, 0)
-    assert window.controller.state.players[0].pawns[0].progress == 14
+    assert window.controller.state.players[0].pawns[0].progress == 15
     assert all(
         pawn.in_base for pawn in window.controller.state.players[1].pawns
     )
@@ -337,11 +337,11 @@ def test_safe_stacks_allow_only_the_active_owners_pawn_to_be_selected(
     Args:
         make_window: The game-window factory fixture.
     """
-    window = make_window(_game([1, 6], ((12, -1, -1, -1), (0, 0, -1, -1))))
+    window = make_window(_game([1, 6], ((13, -1, -1, -1), (0, 0, -1, -1))))
     _roll(window)
     _click_pawn(window, PlayerColor.RED, 0)
     state = window.controller.state
-    assert state.players[0].pawns[0].progress == 13
+    assert state.players[0].pawns[0].progress == 14
     assert state.players[1].pawns[0].progress == 0
     assert state.players[1].pawns[1].progress == 0
     assert "Captured" not in window.controller.message
@@ -351,7 +351,7 @@ def test_safe_stacks_allow_only_the_active_owners_pawn_to_be_selected(
     assert window.controller.state is pending
     _click_pawn(window, PlayerColor.BLUE, 1)
     assert window.controller.state.players[1].pawns[1].progress == 6
-    assert window.controller.state.players[0].pawns[0].progress == 13
+    assert window.controller.state.players[0].pawns[0].progress == 14
 
 
 def test_overshooting_pawns_are_not_clickable_even_when_another_move_exists(
@@ -425,11 +425,14 @@ def test_new_game_applies_the_selected_roster_and_clears_a_pending_move(
     make_window: _WindowFactory,
     count: int,
 ) -> None:
-    """Verify player selection persists through rolls and applies on restart.
+    """Verify the human count persists through rolls and applies on restart.
+
+    A new game always seats four players: the first ``count`` colors are
+    human and the remaining colors are controlled by bots.
 
     Args:
         make_window: The game-window factory fixture.
-        count: The parametrized new-game player count.
+        count: The parametrized number of human players.
     """
     window = make_window(_game([6], colors=tuple(PlayerColor)))
     selector = window.findChild(QComboBox, "playerCount")
@@ -440,11 +443,15 @@ def test_new_game_applies_the_selected_roster_and_clears_a_pending_move(
     QTest.mouseClick(
         _button(window, "newGameButton"), Qt.MouseButton.LeftButton
     )
-    assert len(window.controller.state.players) == count
+    players = window.controller.state.players
+    assert tuple(player.color for player in players) == tuple(PlayerColor)
+    assert tuple(player.role for player in players) == (
+        (PlayerRole.HUMAN,) * count + (PlayerRole.BOT,) * (4 - count)
+    )
     assert window.controller.state.pending_roll is None
     assert window.controller.last_roll is None
     assert window.board_widget.movable_pawn_ids == ()
-    assert len(window.board_widget.pawn_placements) == count * 4
+    assert len(window.board_widget.pawn_placements) == 16
 
 
 def test_rejected_controller_actions_do_not_discard_a_pending_roll(
@@ -503,7 +510,9 @@ def test_hover_and_selection_use_fresh_coordinates_after_resizing(
 def test_loaded_snapshots_replace_the_playable_engine_and_all_view_permissions(
     make_window: _WindowFactory,
 ) -> None:
-    """Verify the earlier snapshot API cannot leave a stale input controller.
+    """Verify the snapshot API cannot leave a stale input controller.
+
+    New Game afterwards applies the sidebar roster instead of the loaded one.
 
     Args:
         make_window: The game-window factory fixture.
@@ -528,10 +537,7 @@ def test_loaded_snapshots_replace_the_playable_engine_and_all_view_permissions(
     )
     assert tuple(
         player.color for player in window.controller.state.players
-    ) == (
-        PlayerColor.GREEN,
-        PlayerColor.YELLOW,
-    )
+    ) == tuple(PlayerColor)
     assert all(
         pawn.in_base
         for player in window.controller.state.players
@@ -623,13 +629,10 @@ def test_two_local_players_can_complete_a_game_using_only_buttons_and_pawn_click
         make_window: The game-window factory fixture.
     """
     window = make_window(
-        GameEngine(dice=Dice(random_source=random.Random(42)))
-    )
-    selector = window.findChild(QComboBox, "playerCount")
-    assert selector is not None
-    selector.setCurrentIndex(selector.findData(2))
-    QTest.mouseClick(
-        _button(window, "newGameButton"), Qt.MouseButton.LeftButton
+        GameEngine(
+            (PlayerColor.RED, PlayerColor.BLUE),
+            dice=Dice(random_source=random.Random(42)),
+        )
     )
     played_colors = set()
     for _ in range(2000):

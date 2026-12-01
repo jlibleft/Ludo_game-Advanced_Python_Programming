@@ -101,8 +101,8 @@ def test_new_game_initializes_four_base_pawns_per_player(count: int) -> None:
 def test_color_offsets_are_independent_of_roster_order() -> None:
     """Verify fixed color offsets and the legacy Game alias."""
     game = GameEngine(("yellow", "blue"))
-    assert game.active_player.starting_offset == 39
-    assert game.state.players[1].starting_offset == 13
+    assert game.active_player.starting_offset == 42
+    assert game.state.players[1].starting_offset == 14
     assert Game is GameEngine
 
 
@@ -158,7 +158,7 @@ def test_normal_movement_consumes_roll_and_switches_player() -> None:
     assert game.state.pending_roll is None
 
 
-@pytest.mark.parametrize(("roll", "start"), [(1, 13), (6, 8)])
+@pytest.mark.parametrize(("roll", "start"), [(1, 14), (6, 9)])
 def test_capture_uses_absolute_square_and_bonus_depends_only_on_die(
     roll: int, start: int
 ) -> None:
@@ -167,12 +167,12 @@ def test_capture_uses_absolute_square_and_bonus_depends_only_on_die(
     Args:
         roll: The parametrized dice result: 1 or 6.
         start: The moving pawn's initial progress, chosen to land at
-            14.
+            15, the absolute square of blue's pawn at progress 1.
     """
     game = _scenario([roll], ((start, -1, -1, -1), (1, -1, -1, -1)))
     game.roll_dice()
     game.move_pawn(0)
-    assert game.state.players[0].pawns[0].progress == 14
+    assert game.state.players[0].pawns[0].progress == 15
     assert game.state.players[1].pawns[0].in_base
     expected = PlayerColor.RED if roll == 6 else PlayerColor.BLUE
     assert game.active_player.color == expected
@@ -181,21 +181,21 @@ def test_capture_uses_absolute_square_and_bonus_depends_only_on_die(
 
 def test_all_opponent_pawns_on_an_unsafe_square_are_captured() -> None:
     """Verify capture of every opponent pawn on an unsafe destination."""
-    game = _scenario([3], ((11, -1, -1, -1), (1, 1, -1, -1)))
+    game = _scenario([3], ((12, -1, -1, -1), (1, 1, -1, -1)))
     game.roll_dice()
     game.move_pawn(0)
     assert all(pawn.in_base for pawn in game.state.players[1].pawns)
 
 
-@pytest.mark.parametrize("square", [0, 13, 26, 39])
+@pytest.mark.parametrize("square", [0, 14, 28, 42])
 def test_every_start_square_is_safe_even_for_unselected_colors(
     square: int,
 ) -> None:
     """Verify that all four starting squares protect opposing stacks.
 
     Args:
-        square: The parametrized absolute safe square: 0, 13, 26, or
-            39.
+        square: The parametrized absolute safe square: 0, 14, 28, or
+            42.
     """
     attacker = PlayerColor.BLUE if square == 0 else PlayerColor.RED
     defender = PlayerColor.RED if square == 0 else PlayerColor.BLUE
@@ -224,13 +224,13 @@ def test_every_start_square_is_safe_even_for_unselected_colors(
 
 def test_leaving_base_can_share_safe_start_with_opponents() -> None:
     """Verify that releasing a pawn does not capture on its safe start."""
-    game = _scenario([6], ((-1, -1, -1, -1), (39, 39, -1, -1)))
+    game = _scenario([6], ((-1, -1, -1, -1), (38, 38, -1, -1)))
     game.roll_dice()
     game.move_pawn(0)
     assert game.state.players[0].pawns[0].progress == 0
     assert tuple(pawn.progress for pawn in game.state.players[1].pawns) == (
-        39,
-        39,
+        38,
+        38,
         -1,
         -1,
     )
@@ -252,13 +252,13 @@ def test_friendly_pawns_can_stack_on_unsafe_squares() -> None:
 
 def test_passing_stacked_opponents_neither_blocks_nor_captures() -> None:
     """Verify that passing an opposing stack is allowed without capture."""
-    game = _scenario([4], ((11, -1, -1, -1), (1, 1, -1, -1)))
+    game = _scenario([4], ((11, -1, -1, -1), (51, 51, -1, -1)))
     game.roll_dice()
     game.move_pawn(0)
     assert game.state.players[0].pawns[0].progress == 15
     assert tuple(pawn.progress for pawn in game.state.players[1].pawns) == (
-        1,
-        1,
+        51,
+        51,
         -1,
         -1,
     )
@@ -506,7 +506,7 @@ def test_new_game_replaces_roster_and_discards_previous_turn() -> None:
         "yellow",
         "blue",
     )
-    assert game.active_player.starting_offset == 26
+    assert game.active_player.starting_offset == 28
     assert all(
         pawn.in_base for player in result.players for pawn in player.pawns
     )

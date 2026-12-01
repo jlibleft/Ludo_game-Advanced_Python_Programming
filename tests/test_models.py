@@ -20,17 +20,17 @@ from Ludo.core.state import GameState
     ("progress", "offset", "expected"),
     [
         (0, 0, 0),
-        (0, 13, 13),
-        (0, 26, 26),
-        (0, 39, 39),
+        (0, 14, 14),
+        (0, 28, 28),
+        (0, 42, 42),
         (51, 0, 51),
-        (38, 13, 51),
-        (39, 13, 0),
-        (51, 39, 38),
+        (37, 14, 51),
+        (38, 14, 0),
+        (51, 42, 41),
         (-1, 0, None),
-        (52, 13, None),
-        (56, 26, None),
-        (57, 39, None),
+        (52, 14, None),
+        (56, 28, None),
+        (57, 42, None),
     ],
 )
 def test_shared_track_coordinates(
@@ -121,7 +121,7 @@ def test_states_reject_mutable_collections_and_duplicate_colors() -> None:
 
 def test_opponents_cannot_share_unsafe_track_squares_in_a_snapshot() -> None:
     """Verify that snapshots reject opposing pawns on an unsafe square."""
-    red = Player(PlayerColor.RED, (Pawn(0, 14), Pawn(1), Pawn(2), Pawn(3)))
+    red = Player(PlayerColor.RED, (Pawn(0, 15), Pawn(1), Pawn(2), Pawn(3)))
     blue = Player(PlayerColor.BLUE, (Pawn(0, 1), Pawn(1), Pawn(2), Pawn(3)))
     with pytest.raises(InvalidSetupError):
         GameState((red, blue))
