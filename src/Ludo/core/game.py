@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from Ludo.core.board import Board
+from Ludo.core.bot import Bot
 from Ludo.core.dice import Dice
 from Ludo.core.exceptions import (
     GameOverError,
@@ -14,7 +15,6 @@ from Ludo.core.exceptions import (
 from Ludo.core.pawn import Pawn
 from Ludo.core.player import Player, PlayerColor, PlayerRole
 from Ludo.core.state import GameState
-from Ludo.core.bot import Bot
 
 __all__ = ("Game", "GameEngine")
 

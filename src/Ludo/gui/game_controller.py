@@ -4,11 +4,11 @@ from collections.abc import Sequence
 
 from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
+from Ludo.core.bot import Bot
 from Ludo.core.exceptions import GameError
 from Ludo.core.game import GameEngine
 from Ludo.core.player import PlayerColor, PlayerRole
 from Ludo.core.state import GameState
-from Ludo.core.bot import Bot  
 
 BOT_DELAY_MS = 1500
 
@@ -183,13 +183,16 @@ class GameController(QObject):
 
     @Slot(object)
     def new_game(
-        self, colors: Sequence[PlayerColor | str] | None = None,
-        bot_colors=()
+        self,
+        colors: Sequence[PlayerColor | str] | None = None,
+        bot_colors: Sequence[PlayerColor | str] = (),
     ) -> None:
         """Start a new game, allowing the engine to validate the roster.
 
         Args:
             colors: The new color order, or None to reset the existing roster.
+            bot_colors: Sequence of colors controlled by bots instead of
+                humans.
         """
         try:
             if colors is None:

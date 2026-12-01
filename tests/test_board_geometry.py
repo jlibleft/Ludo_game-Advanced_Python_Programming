@@ -182,7 +182,9 @@ def test_home_stretch_entry_is_adjacent_to_the_last_track_cell() -> None:
         )
         first = geometry.HOME_STRETCHES[color][0]
         assert previous is not None
-        assert sum(abs(a - b) for a, b in zip(previous, first)) == 1
+        assert (
+            sum(abs(a - b) for a, b in zip(previous, first, strict=True)) == 1
+        )
 
 
 def test_base_and_finish_pawns_have_separate_dedicated_slots() -> None:

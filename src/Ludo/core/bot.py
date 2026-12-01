@@ -1,3 +1,4 @@
+"""Heuristic move selection for automated Ludo players."""
 from collections.abc import Sequence
 
 from Ludo.core.board import Board

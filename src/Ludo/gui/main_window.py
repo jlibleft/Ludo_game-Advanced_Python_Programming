@@ -171,7 +171,7 @@ class MainWindow(QMainWindow):
         )
         self._victory_dialog.open()
 
-    def closeEvent(self, event: QCloseEvent) -> None:  
+    def closeEvent(self, event: QCloseEvent) -> None: # noqa: N802 
         """Close the owned victory notification with its game window.
 
         Args:
