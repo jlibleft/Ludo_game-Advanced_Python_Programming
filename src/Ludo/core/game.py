@@ -259,6 +259,7 @@ class GameEngine:
         )
         self.move_pawn(chosen)
         return True
+
     def _players_after_capture(
         self, moved_player: Player, moved_pawn: Pawn
     ) -> tuple[Player, ...]:
@@ -294,8 +295,6 @@ class GameEngine:
                     updated_pawns.append(pawn)
                 players.append(replace(player, pawns=tuple(updated_pawns)))
         return tuple(players)
-
-    
 
     def _movable_pawns(self, roll: int) -> tuple[int, ...]:
         """Find active-player pawns with a legal destination for a roll.

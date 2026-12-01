@@ -153,8 +153,8 @@ class MainWindow(QMainWindow):
     @Slot()
     def _start_new_game(self) -> None:
         """Apply the roster selected in the sidebar and start a fresh game."""
-        count = self._sidebar.selected_player_count  
-        colors = tuple(PlayerColor)                 
+        count = self._sidebar.selected_player_count
+        colors = tuple(PlayerColor)
         self.controller.new_game(colors, bot_colors=colors[count:])
 
     @Slot(str)
@@ -171,7 +171,7 @@ class MainWindow(QMainWindow):
         )
         self._victory_dialog.open()
 
-    def closeEvent(self, event: QCloseEvent) -> None: # noqa: N802 
+    def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         """Close the owned victory notification with its game window.
 
         Args:

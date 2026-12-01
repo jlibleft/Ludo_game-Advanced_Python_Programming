@@ -164,9 +164,7 @@ def test_private_home_stretches_follow_the_complete_shared_route(
     assert (
         tuple(
             geometry.cell_for(player, Pawn(0, progress))
-            for progress in range(
-                Board.HOME_STRETCH_START, Board.FINISH
-            )
+            for progress in range(Board.HOME_STRETCH_START, Board.FINISH)
         )
         == expected
     )

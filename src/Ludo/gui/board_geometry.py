@@ -155,13 +155,13 @@ class BoardGeometry:
             {
                 color: tuple(
                     _rotate_point(point, turn)
-                for point in (
-                    (6.0, 7.0),
-                    (6.0, 8.0),
-                    (7.0, 8.0),
-                    (7.5, 7.5), 
-                    (7.0, 7.0),
-)
+                    for point in (
+                        (6.0, 7.0),
+                        (6.0, 8.0),
+                        (7.0, 8.0),
+                        (7.5, 7.5),
+                        (7.0, 7.0),
+                    )
                 )
                 for turn, color in enumerate(PlayerColor)
             }

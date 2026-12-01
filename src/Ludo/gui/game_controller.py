@@ -296,13 +296,15 @@ class GameController(QObject):
                 self._message = f"{color.value.title()} (bot) rolled {value}."
             else:
                 roll = self.state.pending_roll
-                legal = self._engine.legal_moves()  
+                legal = self._engine.legal_moves()
                 pawn_id = Bot.choose_pawn(player, roll, legal)
                 before = self.state
                 self._engine.move_pawn(pawn_id)
                 self._selected_pawn = (color, pawn_id)
                 captured = self._capture_count(before, self.state, color)
-                self._message = f"{color.value.title()} (bot) moved pawn {pawn_id + 1}."
+                self._message = (
+                    f"{color.value.title()} (bot) moved pawn {pawn_id + 1}."
+                )
                 if captured:
                     self._message += f" Captured {captured}."
         except GameError as error:
