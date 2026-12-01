@@ -12,6 +12,11 @@ class Bot:
     def choose_pawn(player: Player, roll: int, legal_pawn_ids: Sequence[int]) -> int:
         """Select the highest-scoring legal pawn for a bot turn.
 
+        Args:
+            player: Player whose pawns are being evaluated.
+            roll: Dice roll value applied to determine each pawn's destination.s
+            legal_pawn_ids: Non-empty sequence of valid pawn IDs that can move.
+            
         Returns:
             ID of the chosen pawn with the highest heuristic score.
         """
