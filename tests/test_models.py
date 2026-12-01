@@ -23,14 +23,14 @@ from Ludo.core.state import GameState
         (0, 14, 14),
         (0, 28, 28),
         (0, 42, 42),
-        (51, 0, 51),
-        (37, 14, 51),
-        (38, 14, 0),
-        (51, 42, 41),
+        (55, 0, 55),
+        (41, 14, 55),
+        (42, 14, 0),
+        (55, 42, 41),
         (-1, 0, None),
-        (52, 14, None),
-        (56, 28, None),
-        (57, 42, None),
+        (56, 14, None),
+        (60, 28, None),
+        (61, 42, None),
     ],
 )
 def test_shared_track_coordinates(
@@ -59,7 +59,7 @@ def test_invalid_starting_offsets_are_rejected(offset: object) -> None:
         Board.shared_position(0, offset)
 
 
-@pytest.mark.parametrize("progress", [-2, 58, True, 0.0, "0"])
+@pytest.mark.parametrize("progress", [-2, 62, True, 0.0, "0"])
 def test_invalid_progress_is_rejected(progress: object) -> None:
     """Verify that a pawn rejects out-of-range or wrong-type progress.
 
@@ -143,7 +143,7 @@ def test_winner_flag_requires_four_finished_pawns_and_a_closed_turn() -> None:
     with pytest.raises(InvalidSetupError):
         GameState((red, blue), winner=PlayerColor.RED)
     winner = replace(
-        red, pawns=tuple(Pawn(pawn_id, 57) for pawn_id in range(4))
+        red, pawns=tuple(Pawn(pawn_id, Board.FINISH) for pawn_id in range(4))
     )
     with pytest.raises(InvalidSetupError):
         GameState((winner, blue))
@@ -159,7 +159,7 @@ def test_winner_flag_requires_four_finished_pawns_and_a_closed_turn() -> None:
 
 def test_snapshot_rejects_multiple_winners() -> None:
     """Verify that snapshots cannot declare more than one winner."""
-    pawns = tuple(Pawn(pawn_id, 57) for pawn_id in range(4))
+    pawns = tuple(Pawn(pawn_id, Board.FINISH) for pawn_id in range(4))
     players = (Player(PlayerColor.RED, pawns), Player(PlayerColor.BLUE, pawns))
     with pytest.raises(InvalidSetupError):
         GameState(players, winner=PlayerColor.RED)

@@ -201,8 +201,8 @@ def test_every_start_square_is_safe_even_for_unselected_colors(
     defender = PlayerColor.RED if square == 0 else PlayerColor.BLUE
     offset = Player(attacker).starting_offset
     other_offset = Player(defender).starting_offset
-    destination = (square - offset) % 52
-    opponent_progress = (square - other_offset) % 52
+    destination = (square - offset) % Board.TRACK_LENGTH
+    opponent_progress = (square - other_offset) % Board.TRACK_LENGTH
     game = _scenario(
         [1],
         (
@@ -224,13 +224,13 @@ def test_every_start_square_is_safe_even_for_unselected_colors(
 
 def test_leaving_base_can_share_safe_start_with_opponents() -> None:
     """Verify that releasing a pawn does not capture on its safe start."""
-    game = _scenario([6], ((-1, -1, -1, -1), (38, 38, -1, -1)))
+    game = _scenario([6], ((-1, -1, -1, -1), (42, 42, -1, -1)))
     game.roll_dice()
     game.move_pawn(0)
     assert game.state.players[0].pawns[0].progress == 0
     assert tuple(pawn.progress for pawn in game.state.players[1].pawns) == (
-        38,
-        38,
+        42,
+        42,
         -1,
         -1,
     )
@@ -252,13 +252,13 @@ def test_friendly_pawns_can_stack_on_unsafe_squares() -> None:
 
 def test_passing_stacked_opponents_neither_blocks_nor_captures() -> None:
     """Verify that passing an opposing stack is allowed without capture."""
-    game = _scenario([4], ((11, -1, -1, -1), (51, 51, -1, -1)))
+    game = _scenario([4], ((11, -1, -1, -1), (55, 55, -1, -1)))
     game.roll_dice()
     game.move_pawn(0)
     assert game.state.players[0].pawns[0].progress == 15
     assert tuple(pawn.progress for pawn in game.state.players[1].pawns) == (
-        51,
-        51,
+        55,
+        55,
         -1,
         -1,
     )
@@ -267,9 +267,9 @@ def test_passing_stacked_opponents_neither_blocks_nor_captures() -> None:
 @pytest.mark.parametrize(
     ("progress", "roll", "expected"),
     [
-        (51, 1, 52),
-        (50, 5, 55),
-        (51, 6, 57),
+        (55, 1, 56),
+        (54, 5, 59),
+        (55, 6, 61),
     ],
 )
 def test_entering_home_stretch_uses_player_relative_progress(
@@ -295,38 +295,38 @@ def test_entering_home_stretch_uses_player_relative_progress(
 
 def test_home_stretch_is_private_and_does_not_capture_track_pawns() -> None:
     """Verify that home-stretch movement cannot capture track pawns."""
-    game = _scenario([1], ((53, -1, -1, -1), (41, -1, -1, -1)))
+    game = _scenario([1], ((57, -1, -1, -1), (41, -1, -1, -1)))
     game.roll_dice()
     game.move_pawn(0)
-    assert game.state.players[0].pawns[0].progress == 54
+    assert game.state.players[0].pawns[0].progress == 58
     assert game.state.players[1].pawns[0].progress == 41
 
 
 def test_players_can_occupy_same_relative_home_stretch_position() -> None:
     """Verify that different players have independent home stretches."""
-    game = _scenario([1], ((53, -1, -1, -1), (54, -1, -1, -1)))
+    game = _scenario([1], ((57, -1, -1, -1), (58, -1, -1, -1)))
     game.roll_dice()
     game.move_pawn(0)
-    assert game.state.players[0].pawns[0].progress == 54
-    assert game.state.players[1].pawns[0].progress == 54
+    assert game.state.players[0].pawns[0].progress == 58
+    assert game.state.players[1].pawns[0].progress == 58
 
 
 @pytest.mark.parametrize(
     ("progress", "roll"),
     [
-        (52, 5),
-        (53, 4),
-        (54, 3),
-        (55, 2),
-        (56, 1),
+        (56, 5),
+        (57, 4),
+        (58, 3),
+        (59, 2),
+        (60, 1),
     ],
 )
 def test_exact_roll_reaches_finish(progress: int, roll: int) -> None:
     """Verify that an exact roll finishes a pawn in the home stretch.
 
     Args:
-        progress: The parametrized starting progress from 52 to 56.
-        roll: The exact dice result needed to reach progress 57.
+        progress: The parametrized starting progress from 56 to 60.
+        roll: The exact dice result needed to reach progress 61.
     """
     game = _scenario([roll], ((progress, -1, -1, -1), (-1, -1, -1, -1)))
     game.roll_dice()
@@ -337,7 +337,7 @@ def test_exact_roll_reaches_finish(progress: int, roll: int) -> None:
 
 def test_overshooting_is_rejected_without_consuming_a_playable_roll() -> None:
     """Verify that a rejected overshoot preserves a pending legal move."""
-    game = _scenario([2], ((56, 10, 57, 57), (-1, -1, -1, -1)))
+    game = _scenario([2], ((60, 10, 61, 61), (-1, -1, -1, -1)))
     game.roll_dice()
     assert game.legal_moves() == (1,)
     before = game.state
@@ -351,7 +351,7 @@ def test_overshooting_is_rejected_without_consuming_a_playable_roll() -> None:
 
 def test_finished_pawns_cannot_move_or_leave_base_again() -> None:
     """Verify that finished pawns are excluded from legal moves."""
-    game = _scenario([6], ((57, -1, -1, -1), (-1, -1, -1, -1)))
+    game = _scenario([6], ((61, -1, -1, -1), (-1, -1, -1, -1)))
     game.roll_dice()
     assert game.legal_moves() == (1, 2, 3)
     before = game.state
@@ -362,7 +362,7 @@ def test_finished_pawns_cannot_move_or_leave_base_again() -> None:
 
 def test_unplayable_non_six_passes_without_changing_pawns() -> None:
     """Verify that an unplayable non-six passes without moving pawns."""
-    game = _scenario([2], ((56, 57, 57, 57), (-1, -1, -1, -1)))
+    game = _scenario([2], ((60, 61, 61, 61), (-1, -1, -1, -1)))
     before = game.state
     game.roll_dice()
     assert game.state.players == before.players
@@ -372,7 +372,7 @@ def test_unplayable_non_six_passes_without_changing_pawns() -> None:
 
 def test_unplayable_six_preserves_bonus_and_allows_another_roll() -> None:
     """Verify that an unplayable six allows the same player to reroll."""
-    game = _scenario([6, 1], ((52, 53, 54, 55), (-1, -1, -1, -1)))
+    game = _scenario([6, 1], ((56, 57, 58, 59), (-1, -1, -1, -1)))
     before = game.state
     assert game.roll_dice() == 6
     assert game.state.players == before.players
@@ -424,7 +424,7 @@ def test_only_the_active_players_pawn_is_moved() -> None:
     assert game.active_player.color == PlayerColor.RED
 
 
-@pytest.mark.parametrize(("progress", "roll"), [(56, 1), (51, 6)])
+@pytest.mark.parametrize(("progress", "roll"), [(60, 1), (55, 6)])
 def test_finishing_fourth_pawn_wins_and_prevents_further_actions(
     progress: int, roll: int
 ) -> None:
@@ -436,7 +436,7 @@ def test_finishing_fourth_pawn_wins_and_prevents_further_actions(
         roll: The exact winning roll, including a six to test bonus
             cancellation.
     """
-    game = _scenario([roll], ((57, 57, 57, progress), (-1, -1, -1, -1)))
+    game = _scenario([roll], ((61, 61, 61, progress), (-1, -1, -1, -1)))
     assert game.winner is None
     game.roll_dice()
     assert game.legal_moves() == (3,)
@@ -456,7 +456,7 @@ def test_finishing_fourth_pawn_wins_and_prevents_further_actions(
 
 def test_three_finished_pawns_do_not_win() -> None:
     """Verify that three finished pawns do not satisfy victory."""
-    game = _scenario([1], ((57, 57, 56, -1), (-1, -1, -1, -1)))
+    game = _scenario([1], ((61, 61, 60, -1), (-1, -1, -1, -1)))
     game.roll_dice()
     game.move_pawn(2)
     assert tuple(pawn.finished for pawn in game.state.players[0].pawns) == (
@@ -482,7 +482,7 @@ def test_reset_clears_positions_and_roll_but_keeps_roster_and_dice() -> None:
 
 def test_reset_after_victory_starts_a_fresh_game() -> None:
     """Verify that reset clears victory and restores all pawns to base."""
-    game = _scenario([1, 6], ((57, 57, 57, 56), (-1, -1, -1, -1)))
+    game = _scenario([1, 6], ((61, 61, 61, 60), (-1, -1, -1, -1)))
     game.roll_dice()
     game.move_pawn(3)
     game.reset()

@@ -139,8 +139,8 @@ def test_board_displays_base_track_home_and_finish_from_one_snapshot(
         PlayerColor.RED,
         (
             Pawn(0, 0),
-            Pawn(1, 52),
-            Pawn(2, 57),
+            Pawn(1, 56),
+            Pawn(2, 61),
             Pawn(3),
         ),
     )

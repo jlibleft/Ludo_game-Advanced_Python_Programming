@@ -224,7 +224,7 @@ def test_invalid_mouse_and_forged_controller_selections_preserve_the_turn(
     Args:
         make_window: The game-window factory fixture.
     """
-    window = make_window(_game([3], ((57, 10, -1, -1), (10, -1, -1, -1))))
+    window = make_window(_game([3], ((61, 10, -1, -1), (10, -1, -1, -1))))
     _roll(window)
     before = window.controller.state
     clicks = QSignalSpy(window.board_widget.pawn_clicked)
@@ -280,7 +280,7 @@ def test_unplayable_six_keeps_the_extra_roll_without_enabling_pawn_clicks(
     Args:
         make_window: The game-window factory fixture.
     """
-    window = make_window(_game([6, 1], ((52, 53, 54, 55), (-1, -1, -1, -1))))
+    window = make_window(_game([6, 1], ((56, 57, 58, 59), (-1, -1, -1, -1))))
     _roll(window)
     before = window.controller.state
     assert before.active_player.color == PlayerColor.RED
@@ -291,7 +291,7 @@ def test_unplayable_six_keeps_the_extra_roll_without_enabling_pawn_clicks(
     assert window.controller.state is before
     _roll(window)
     _click_pawn(window, PlayerColor.RED, 3)
-    assert window.controller.state.players[0].pawns[3].progress == 56
+    assert window.controller.state.players[0].pawns[3].progress == 60
     assert window.controller.state.active_player.color == PlayerColor.BLUE
 
 
@@ -362,7 +362,7 @@ def test_overshooting_pawns_are_not_clickable_even_when_another_move_exists(
     Args:
         make_window: The game-window factory fixture.
     """
-    window = make_window(_game([2], ((56, 10, 57, 57), (-1, -1, -1, -1))))
+    window = make_window(_game([2], ((60, 10, 61, 61), (-1, -1, -1, -1))))
     _roll(window)
     pending = window.controller.state
     assert window.board_widget.movable_pawn_ids == (1,)
@@ -380,7 +380,7 @@ def test_victory_disables_play_notifies_once_and_new_game_resets_everything(
     Args:
         make_window: The game-window factory fixture.
     """
-    window = make_window(_game([1], ((57, 57, 57, 56), (-1, -1, -1, -1))))
+    window = make_window(_game([1], ((61, 61, 61, 60), (-1, -1, -1, -1))))
     wins = QSignalSpy(window.controller.game_won)
     _roll(window)
     _click_pawn(window, PlayerColor.RED, 3)

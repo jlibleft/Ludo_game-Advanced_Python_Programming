@@ -14,16 +14,6 @@ from Ludo.core.state import GameState
 from Ludo.gui.board_geometry import BoardGeometry, GridCell
 
 
-_ENGINE_TRACK_MISMATCH = pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "BoardGeometry draws a 56-cell track, but Board.TRACK_LENGTH is 52 "
-        "and Board.FINISH is 57. Set TRACK_LENGTH = 56 and FINISH = 61 in "
-        "Ludo/core/board.py, then delete this marker."
-    ),
-)
-
-
 def _stack_state(count: int) -> GameState:
     """Create a valid snapshot with selected pawns on the red safe square.
 
@@ -51,7 +41,6 @@ def _stack_state(count: int) -> GameState:
     return GameState(tuple(players))
 
 
-@_ENGINE_TRACK_MISMATCH
 def test_shared_track_matches_engine_track_length() -> None:
     """Verify that the drawn route has one cell per engine square."""
     assert len(BoardGeometry.SHARED_TRACK) == Board.TRACK_LENGTH
@@ -125,7 +114,6 @@ def test_starting_cells_match_engine_color_offsets(
     assert set(geometry.START_COLORS) == Board.SAFE_SQUARES
 
 
-@_ENGINE_TRACK_MISMATCH
 @pytest.mark.parametrize(
     ("color", "progress", "expected"),
     [
@@ -184,7 +172,6 @@ def test_private_home_stretches_follow_the_complete_shared_route(
     )
 
 
-@_ENGINE_TRACK_MISMATCH
 def test_home_stretch_entry_is_adjacent_to_the_last_track_cell() -> None:
     """Verify continuity from the last track cell into every home lane."""
     geometry = BoardGeometry(750, 750)

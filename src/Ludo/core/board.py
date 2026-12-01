@@ -9,9 +9,9 @@ class Board:
     """Translate player-relative progress into shared board coordinates."""
 
     BASE = -1
-    TRACK_LENGTH = 52
+    TRACK_LENGTH = 56
     HOME_STRETCH_START = TRACK_LENGTH
-    FINISH = 57
+    FINISH = 61
     START_OFFSETS = (0, 14, 28, 42)
     SAFE_SQUARES = frozenset(START_OFFSETS)
     PAWNS_PER_PLAYER = 4
