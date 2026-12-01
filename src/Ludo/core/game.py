@@ -24,13 +24,19 @@ class GameEngine:
 
     MAX_DICE = Board.MAX_DICE
 
-    def __init__(self, colors=tuple(PlayerColor), *, bot_colors=(), 
-    dice=None) -> None:
+    def __init__(
+        self,
+        colors: Sequence[PlayerColor | str] = tuple(PlayerColor),
+        *,
+        bot_colors: Sequence[PlayerColor | str] = (),
+        dice: Dice | None = None,
+    ) -> None:
         """Create a fresh game with the selected player colors.
 
         Args:
             colors: Two to four distinct PlayerColor values or lowercase
                 color names, in turn order. Defaults to all four colors.
+            bot_colors: Colors controlled by a bot.
             dice: The dice instance to use. Creates a Dice instance when
                 None.
         """
@@ -108,7 +114,6 @@ class GameEngine:
             The new GameState with all pawns in base and no pending roll or
             winner.
         """
-        fill_bots_to_four = False
         if isinstance(colors, (str, bytes)):
             raise InvalidSetupError("Provide a sequence of 2 to 4 colors.")
         try:
@@ -121,14 +126,6 @@ class GameEngine:
 
         if len(set(parsed_colors)) != len(parsed_colors):
             raise InvalidSetupError("Colors must be distinct.")
-
-        if fill_bots_to_four:
-            for color in PlayerColor:
-                if len(parsed_colors) >= 4:
-                    break
-                if color not in parsed_colors:
-                    parsed_colors.append(color)
-                    bot_set.add(color)
 
         if not (2 <= len(parsed_colors) <= 4):
             raise InvalidSetupError("Provide a sequence of 2 to 4 colors.")
@@ -152,7 +149,12 @@ class GameEngine:
             in base.
         """
         colors = tuple(player.color for player in self.state.players)
-        return self.new_game(colors)
+        bots = tuple(
+            player.color
+            for player in self.state.players
+            if player.role == PlayerRole.BOT
+        )
+        return self.new_game(colors, bots)
 
     def roll_dice(self) -> int:
         """Roll once and resolve automatic passes or preserved bonuses.
@@ -250,19 +252,13 @@ class GameEngine:
 
         legal = self.legal_moves()
         if not legal:
-
             return True
 
-        chosen = Bot.choose_pawn(self.active_player,
-        self._state.pending_roll, legal)
+        chosen = Bot.choose_pawn(
+            self.active_player, self._state.pending_roll, legal
+        )
         self.move_pawn(chosen)
         return True
-    
-    def on_tick(self):
-        if self.engine.is_bot_turn:
-            self.engine.step_bot()
-            self.refresh_view()
-
     def _players_after_capture(
         self, moved_player: Player, moved_pawn: Pawn
     ) -> tuple[Player, ...]:
