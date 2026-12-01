@@ -7,7 +7,7 @@ from Ludo.core.board import Board
 from Ludo.core.exceptions import InvalidSetupError
 from Ludo.core.pawn import Pawn
 
-__all__ = ("Player", "PlayerColor")
+__all__ = ("Player", "PlayerColor", "PlayerRole")
 
 
 class PlayerColor(StrEnum):
@@ -18,8 +18,9 @@ class PlayerColor(StrEnum):
     GREEN = "green"
     YELLOW = "yellow"
 
+
 class PlayerRole(StrEnum):
-    """Determining whether a player is a human or a bot."""
+    """Determine whether a player is a human or a bot."""
 
     HUMAN = "human"
     BOT = "bot"
@@ -30,18 +31,19 @@ class Player:
     """A player with four ordered pawn IDs and a color-specific start."""
 
     color: PlayerColor
-    role : PlayerRole
     pawns: tuple[Pawn, ...] = field(
         default_factory=lambda: tuple(
             Pawn(pawn_id) for pawn_id in range(Board.PAWNS_PER_PLAYER)
         )
     )
-    
+    role: PlayerRole = PlayerRole.HUMAN
 
     def __post_init__(self) -> None:
-        """Validate the color and four ordered pawn IDs."""
+        """Validate the color, role, and four ordered pawn IDs."""
         if not isinstance(self.color, PlayerColor):
             raise InvalidSetupError("Player color must be a PlayerColor.")
+        if not isinstance(self.role, PlayerRole):
+            raise InvalidSetupError("Player role must be a PlayerRole.")
         if (
             not isinstance(self.pawns, tuple)
             or len(self.pawns) != Board.PAWNS_PER_PLAYER
@@ -55,7 +57,7 @@ class Player:
         """Locate this color's fixed starting square on the shared track.
 
         Returns:
-            The color offset: red 0, blue 13, green 26, or yellow 39.
+            The color's offset taken from Board.START_OFFSETS.
         """
         return Board.START_OFFSETS[tuple(PlayerColor).index(self.color)]
 
