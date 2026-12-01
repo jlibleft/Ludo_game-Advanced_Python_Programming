@@ -293,7 +293,7 @@ class GameController(QObject):
                 self._message = f"{color.value.title()} (bot) rolled {value}."
             else:
                 roll = self.state.pending_roll
-                legal = self._engine.legal_moves()  # engine, not self.legal_moves
+                legal = self._engine.legal_moves()  
                 pawn_id = Bot.choose_pawn(player, roll, legal)
                 before = self.state
                 self._engine.move_pawn(pawn_id)

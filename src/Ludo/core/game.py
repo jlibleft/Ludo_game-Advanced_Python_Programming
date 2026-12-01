@@ -102,6 +102,12 @@ class GameEngine:
         colors: Sequence[PlayerColor | str],
         bot_colors: Sequence[PlayerColor | str] = (),
     ) -> GameState:
+        """Start a new game with the selected player colors.
+
+        Returns:
+            The new GameState with all pawns in base and no pending roll or
+            winner.
+        """
         fill_bots_to_four = False
         if isinstance(colors, (str, bytes)):
             raise InvalidSetupError("Provide a sequence of 2 to 4 colors.")
