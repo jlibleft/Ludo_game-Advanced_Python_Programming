@@ -35,7 +35,7 @@ class Bot:
             pawn = player.pawns[pawn_id]
             destination = Board.destination(pawn.progress, roll)
             score = float(pawn.progress)
-            if pawn.progress < 0:
+            if pawn.in_base:
                 score += Bot.SPAWN_BONUS
             if destination is not None:
                 score += destination * Bot.DESTINATION_WEIGHT

@@ -11,11 +11,17 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from Ludo.core.board import Board
 from Ludo.core.player import PlayerColor, PlayerRole
 from Ludo.core.state import GameState
 from Ludo.gui.styles import PLAYER_COLORS
 
 __all__ = ("GameSidebar",)
+
+_SIDEBAR_PADDING = 16
+_CONTROL_SPACING = 6
+_STATUS_MINIMUM_HEIGHT = 52
+_MIN_HUMAN_PLAYERS = 1
 
 
 class GameSidebar(QFrame):
@@ -33,8 +39,9 @@ class GameSidebar(QFrame):
         super().__init__(parent)
         self.setObjectName("gameSidebar")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(6)
+        padding = _SIDEBAR_PADDING
+        layout.setContentsMargins(padding, padding, padding, padding)
+        layout.setSpacing(_CONTROL_SPACING)
         heading = QLabel("CURRENT PLAYER", self)
         heading.setProperty("role", "sectionHeading")
         layout.addWidget(heading)
@@ -53,12 +60,12 @@ class GameSidebar(QFrame):
             name.setProperty("playerColor", color.value)
             row_layout.addWidget(name)
             row_layout.addStretch()
-            count = QLabel("0/4 finished", row)
-            count.setObjectName(f"{color.value}FinishCount")
-            count.setProperty("role", "muted")
-            row_layout.addWidget(count)
+            finish_label = QLabel(f"0/{Board.PAWNS_PER_PLAYER} finished", row)
+            finish_label.setObjectName(f"{color.value}FinishCount")
+            finish_label.setProperty("role", "muted")
+            row_layout.addWidget(finish_label)
             self._player_rows[color] = row
-            self._finish_counts[color] = count
+            self._finish_counts[color] = finish_label
             layout.addWidget(row)
 
         self._dice_result = QLabel("—", self)
@@ -85,7 +92,7 @@ class GameSidebar(QFrame):
         self._status.setObjectName("gameStatus")
         self._status.setTextFormat(Qt.TextFormat.PlainText)
         self._status.setWordWrap(True)
-        self._status.setMinimumHeight(52)
+        self._status.setMinimumHeight(_STATUS_MINIMUM_HEIGHT)
         layout.addWidget(self._status)
         layout.addStretch()
 
@@ -94,7 +101,7 @@ class GameSidebar(QFrame):
         layout.addWidget(players_heading)
         self._player_count = QComboBox(self)
         self._player_count.setObjectName("playerCount")
-        for count in range(1, GameState.MAX_PLAYERS + 1):
+        for count in range(_MIN_HUMAN_PLAYERS, GameState.MAX_PLAYERS + 1):
             noun = "player" if count == 1 else "players"
             self._player_count.addItem(f"{count} human {noun}", count)
         layout.addWidget(self._player_count)
@@ -158,7 +165,7 @@ class GameSidebar(QFrame):
                     pawn.finished for pawn in players[player_color].pawns
                 )
                 self._finish_counts[player_color].setText(
-                    f"{finished}/4 finished"
+                    f"{finished}/{Board.PAWNS_PER_PLAYER} finished"
                 )
         human_count = sum(
             player.role == PlayerRole.HUMAN for player in state.players
@@ -166,6 +173,8 @@ class GameSidebar(QFrame):
         if self._displayed_human_count != human_count:
             # Keep the next game's selection while the current game advances.
             self._player_count.setCurrentIndex(
-                self._player_count.findData(max(1, human_count))
+                self._player_count.findData(
+                    max(_MIN_HUMAN_PLAYERS, human_count)
+                )
             )
             self._displayed_human_count = human_count

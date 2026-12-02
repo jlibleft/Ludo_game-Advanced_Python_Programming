@@ -32,6 +32,9 @@ class GameController(QObject):
         """
         super().__init__(parent)
         self._engine = engine if engine is not None else GameEngine()
+        self._last_roll: int | None
+        self._last_roller: PlayerColor | None
+        self._selected_pawn: tuple[PlayerColor, int] | None
         self._reset_feedback()
         self._message = self._turn_prompt()
         self._bot_timer = QTimer(self)
@@ -246,11 +249,11 @@ class GameController(QObject):
 
     def _reset_feedback(self) -> None:
         """Reset die feedback from the snapshot and clear pawn selection."""
-        self._last_roll: int | None = self.state.pending_roll
-        self._last_roller: PlayerColor | None = None
+        self._last_roll = self.state.pending_roll
+        self._last_roller = None
         if self._last_roll is not None:
             self._last_roller = self.state.active_player.color
-        self._selected_pawn: tuple[PlayerColor, int] | None = None
+        self._selected_pawn = None
 
     def _reject(self, error: GameError) -> None:
         """Publish a rejected action while retaining the engine snapshot.
@@ -315,6 +318,8 @@ class GameController(QObject):
                 self._message = f"{color.value.title()} (bot) rolled {value}."
             else:
                 roll = self.state.pending_roll
+                # An unfinished turn only blocks rolling with a pending die.
+                assert roll is not None
                 legal = self._engine.legal_moves()
                 pawn_id = Bot.choose_pawn(player, roll, legal)
                 before = self.state

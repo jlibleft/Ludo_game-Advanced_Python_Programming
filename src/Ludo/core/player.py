@@ -48,9 +48,12 @@ class Player:
             not isinstance(self.pawns, tuple)
             or len(self.pawns) != Board.PAWNS_PER_PLAYER
             or any(not isinstance(pawn, Pawn) for pawn in self.pawns)
-            or tuple(pawn.id for pawn in self.pawns) != (0, 1, 2, 3)
+            or tuple(pawn.id for pawn in self.pawns)
+            != tuple(range(Board.PAWNS_PER_PLAYER))
         ):
-            raise InvalidSetupError("Each player needs pawn IDs 0, 1, 2, 3.")
+            raise InvalidSetupError(
+                f"Each player needs ordered pawn IDs 0 to {Board.PAWNS_PER_PLAYER - 1}."
+            )
 
     @property
     def starting_offset(self) -> int:

@@ -16,6 +16,13 @@ __all__ = ("BoardGeometry", "GridCell", "PawnPlacement", "Point")
 GridCell: TypeAlias = tuple[int, int]
 Point: TypeAlias = tuple[float, float]
 _GRID_SIZE = 15
+_QUARTER_TURNS_PER_ROTATION = 4
+_BOARD_CENTER_CELL = _GRID_SIZE // 2
+_BASE_PAWN_RADIUS = 0.46  # Radii and stack spacing in grid units.
+_TRACK_PAWN_RADIUS = 0.34
+_FINISHED_PAWN_RADIUS = 0.18
+_STACK_SPAN = 0.82
+_STACK_RADIUS_SCALE = 0.36
 _RED_TRACK_QUARTER: tuple[GridCell, ...] = (
     (6, 0),
     (6, 1),
@@ -51,7 +58,7 @@ def _rotate_cell(cell: GridCell, quarter_turns: int) -> GridCell:
         The rotated (row, column) cell.
     """
     row, column = cell
-    for _ in range(quarter_turns % 4):
+    for _ in range(quarter_turns % _QUARTER_TURNS_PER_ROTATION):
         row, column = column, _GRID_SIZE - 1 - row
     return row, column
 
@@ -67,7 +74,7 @@ def _rotate_point(point: Point, quarter_turns: int) -> Point:
         The rotated (column, row) point in grid units.
     """
     column, row = point
-    for _ in range(quarter_turns % 4):
+    for _ in range(quarter_turns % _QUARTER_TURNS_PER_ROTATION):
         column, row = _GRID_SIZE - row, column
     return column, row
 
@@ -110,7 +117,7 @@ class BoardGeometry:
     BASE_SIZE: ClassVar[int] = 6
     SHARED_TRACK: ClassVar[tuple[GridCell, ...]] = tuple(
         _rotate_cell(cell, quarter_turn)
-        for quarter_turn in range(4)
+        for quarter_turn in range(_QUARTER_TURNS_PER_ROTATION)
         for cell in _RED_TRACK_QUARTER
     )
     START_COLORS: ClassVar[Mapping[int, PlayerColor]] = MappingProxyType(
@@ -128,7 +135,8 @@ class BoardGeometry:
         MappingProxyType(
             {
                 color: tuple(
-                    _rotate_cell((7, column), turn) for column in range(1, 6)
+                    _rotate_cell((_BOARD_CENTER_CELL, column), turn)
+                    for column in range(1, Board.HOME_STRETCH_LENGTH + 1)
                 )
                 for turn, color in enumerate(PlayerColor)
             }
@@ -316,9 +324,11 @@ class BoardGeometry:
             row_count = ceil(pawn_count / column_count)
             for index, (player, pawn) in enumerate(pawns):
                 offset_x, offset_y = 0.0, 0.0
-                radius = 0.46 if pawn.in_base else 0.34
+                radius = (
+                    _BASE_PAWN_RADIUS if pawn.in_base else _TRACK_PAWN_RADIUS
+                )
                 if pawn.finished:
-                    radius = 0.18
+                    radius = _FINISHED_PAWN_RADIUS
                 if pawn_count > 1:
                     stack_row, stack_column = divmod(index, column_count)
                     pawns_in_row = min(
@@ -327,13 +337,15 @@ class BoardGeometry:
                     # Center an incomplete final row inside the same square.
                     offset_x = (
                         (stack_column - (pawns_in_row - 1) / 2)
-                        * 0.82
+                        * _STACK_SPAN
                         / column_count
                     )
                     offset_y = (
-                        (stack_row - (row_count - 1) / 2) * 0.82 / row_count
+                        (stack_row - (row_count - 1) / 2)
+                        * _STACK_SPAN
+                        / row_count
                     )
-                    radius = 0.36 / max(column_count, row_count)
+                    radius = _STACK_RADIUS_SCALE / max(column_count, row_count)
                 center_x, center_y = self.point(
                     column + offset_x, row + offset_y
                 )

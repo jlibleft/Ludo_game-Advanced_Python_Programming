@@ -23,6 +23,14 @@ from Ludo.gui.styles import PLAYER_COLORS, PLAYER_TINTS
 
 __all__ = ("BoardWidget",)
 
+_PREFERRED_BOARD_PIXELS = 640
+_SAFE_STAR_POINTS = 5
+_SAFE_STAR_INNER_RADIUS_RATIO = 0.45
+_SURFACE_SHADOW_LAYERS = ((5.0, 5), (3.0, 8), (1.0, 12))  # Spread, alpha.
+_SURFACE_SHADOW_OFFSET_Y = 4
+_ACCENT_PEN_MIN_PIXELS = 0.8
+_ACCENT_PEN_CELL_RATIO = 0.035
+
 
 def _grid_rect(
     geometry: BoardGeometry,
@@ -61,9 +69,13 @@ def _star(center: QPointF, radius: float) -> QPolygonF:
         The ten alternating outer and inner vertices of the star.
     """
     vertices = []
-    for point_index in range(10):
-        angle = -pi / 2 + point_index * pi / 5
-        point_radius = radius if point_index % 2 == 0 else radius * 0.45
+    for point_index in range(2 * _SAFE_STAR_POINTS):
+        angle = -pi / 2 + point_index * pi / _SAFE_STAR_POINTS
+        point_radius = (
+            radius
+            if point_index % 2 == 0
+            else radius * _SAFE_STAR_INNER_RADIUS_RATIO
+        )
         direction = QPointF(cos(angle), sin(angle))
         vertices.append(center + direction * point_radius)
     return QPolygonF(vertices)
@@ -244,7 +256,7 @@ class BoardWidget(QWidget):
         Returns:
             A preferred board area of 640 by 640 pixels.
         """
-        return QSize(640, 640)
+        return QSize(_PREFERRED_BOARD_PIXELS, _PREFERRED_BOARD_PIXELS)
 
     def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802 - Qt override.
         """Render the complete board using the current viewport and snapshot.
@@ -286,17 +298,21 @@ class BoardWidget(QWidget):
         surface = _grid_rect(
             geometry, 0, 0, geometry.GRID_SIZE, geometry.GRID_SIZE
         )
-        radius = geometry.cell_size * 0.4
+        corner_radius = geometry.cell_size * 0.4
         painter.setPen(Qt.PenStyle.NoPen)
-        for expansion, opacity in ((5.0, 5), (3.0, 8), (1.0, 12)):
+        for expansion, opacity in _SURFACE_SHADOW_LAYERS:
             painter.setBrush(QColor(30, 45, 70, opacity))
             shadow = surface.adjusted(
                 -expansion, -expansion, expansion, expansion
             )
-            painter.drawRoundedRect(shadow.translated(0, 4), radius, radius)
+            painter.drawRoundedRect(
+                shadow.translated(0, _SURFACE_SHADOW_OFFSET_Y),
+                corner_radius,
+                corner_radius,
+            )
         painter.setBrush(QColor("#ffffff"))
         painter.setPen(QPen(QColor("#dce3ed"), 1))
-        painter.drawRoundedRect(surface, radius, radius)
+        painter.drawRoundedRect(surface, corner_radius, corner_radius)
 
     def _paint_base(
         self, painter: QPainter, geometry: BoardGeometry, color: PlayerColor
@@ -311,36 +327,65 @@ class BoardWidget(QWidget):
         row, column = geometry.BASE_ORIGINS[color]
         scale = geometry.cell_size
         base_color = QColor(PLAYER_COLORS[color])
-        frame = _grid_rect(geometry, column + 0.08, row + 0.08, 5.68, 5.68)
+        frame_offset, frame_side = (
+            0.08,
+            5.68,
+        )  # Grid units from the base origin.
+        frame = _grid_rect(
+            geometry,
+            column + frame_offset,
+            row + frame_offset,
+            frame_side,
+            frame_side,
+        )
+        frame_radius = scale * 0.38
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(base_color)
-        painter.drawRoundedRect(frame, scale * 0.38, scale * 0.38)
+        painter.drawRoundedRect(frame, frame_radius, frame_radius)
         painter.setBrush(QColor(PLAYER_TINTS[color]))
-        inset = _grid_rect(geometry, column + 0.85, row + 1.3, 4.3, 4.05)
-        painter.drawRoundedRect(inset, scale * 0.3, scale * 0.3)
+        inset_left, inset_top = column + 0.85, row + 1.3
+        inset_width, inset_height = 4.3, 4.05
+        inset = _grid_rect(
+            geometry, inset_left, inset_top, inset_width, inset_height
+        )
+        inset_radius = scale * 0.3
+        painter.drawRoundedRect(inset, inset_radius, inset_radius)
 
         font = QFont(self.font())
-        font.setPixelSize(max(7, round(scale * 0.36)))
+        label_size = max(7, round(scale * 0.36))
+        letter_spacing = scale * 0.045
+        font.setPixelSize(label_size)
         font.setWeight(QFont.Weight.Bold)
-        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, scale * 0.045)
+        font.setLetterSpacing(
+            QFont.SpacingType.AbsoluteSpacing, letter_spacing
+        )
         painter.setFont(font)
         painter.setPen(
             QColor("#594219" if color == PlayerColor.YELLOW else "#ffffff")
         )
+        label_left, label_top = column + 0.5, row + 0.3
+        label_width, label_height = 5, 0.8
         painter.drawText(
-            _grid_rect(geometry, column + 0.5, row + 0.3, 5, 0.8),
+            _grid_rect(
+                geometry, label_left, label_top, label_width, label_height
+            ),
             Qt.AlignmentFlag.AlignCenter,
             color.value.upper(),
         )
         painter.setBrush(QColor("#ffffff"))
         station_border = QColor(base_color)
-        station_border.setAlpha(90)
-        painter.setPen(QPen(station_border, max(0.8, scale * 0.035)))
+        station_border_opacity = 90
+        station_border.setAlpha(station_border_opacity)
+        accent_width = max(
+            _ACCENT_PEN_MIN_PIXELS, scale * _ACCENT_PEN_CELL_RATIO
+        )
+        painter.setPen(QPen(station_border, accent_width))
+        station_radius = scale * 0.64
         for station_column, station_row in geometry.BASE_SLOTS:
             center = QPointF(
                 *geometry.point(column + station_column, row + station_row)
             )
-            painter.drawEllipse(center, scale * 0.64, scale * 0.64)
+            painter.drawEllipse(center, station_radius, station_radius)
 
     def _paint_routes(
         self, painter: QPainter, geometry: BoardGeometry
@@ -352,6 +397,7 @@ class BoardWidget(QWidget):
             geometry: The centralized route coordinates and transform.
         """
         scale = geometry.cell_size
+        star_radius = scale * 0.28
         for square, cell in enumerate(geometry.SHARED_TRACK):
             color = geometry.START_COLORS.get(square)
             fill = QColor(PLAYER_COLORS[color]) if color else QColor("#ffffff")
@@ -360,8 +406,16 @@ class BoardWidget(QWidget):
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(QColor("#ffffff"))
                 painter.drawPolygon(
-                    _star(QPointF(*geometry.cell_center(cell)), scale * 0.28)
+                    _star(QPointF(*geometry.cell_center(cell)), star_radius)
                 )
+        lane_border_darkness = 105
+        arrow_lightness = 115
+        arrow_tip_length = scale * 0.12
+        arrow_tail_length = scale * 0.08
+        arrow_half_width = scale * 0.1
+        accent_width = max(
+            _ACCENT_PEN_MIN_PIXELS, scale * _ACCENT_PEN_CELL_RATIO
+        )
         for color, cells in geometry.HOME_STRETCHES.items():
             shade = QColor(PLAYER_COLORS[color])
             direction_x, direction_y = geometry.HOME_DIRECTIONS[color]
@@ -371,22 +425,22 @@ class BoardWidget(QWidget):
                     geometry,
                     cell,
                     QColor(PLAYER_TINTS[color]),
-                    QColor(PLAYER_TINTS[color]).darker(105),
+                    QColor(PLAYER_TINTS[color]).darker(lane_border_darkness),
                 )
                 center = QPointF(*geometry.cell_center(cell))
                 direction = QPointF(direction_x, direction_y)
                 normal = QPointF(-direction_y, direction_x)
-                tip = center + direction * (scale * 0.12)
-                tail = center - direction * (scale * 0.08)
+                tip = center + direction * arrow_tip_length
+                tail = center - direction * arrow_tail_length
                 painter.setPen(
-                    QPen(shade.lighter(115), max(0.8, scale * 0.035))
+                    QPen(shade.lighter(arrow_lightness), accent_width)
                 )
                 painter.drawPolyline(
                     QPolygonF(
                         [
-                            tail + normal * (scale * 0.1),
+                            tail + normal * arrow_half_width,
                             tip,
-                            tail - normal * (scale * 0.1),
+                            tail - normal * arrow_half_width,
                         ]
                     )
                 )
@@ -409,11 +463,18 @@ class BoardWidget(QWidget):
             border: The cell's outline color.
         """
         row, column = cell
+        cell_inset = 0.035
+        tile_side = 1 - 2 * cell_inset
         rectangle = _grid_rect(
-            geometry, column + 0.035, row + 0.035, 0.93, 0.93
+            geometry,
+            column + cell_inset,
+            row + cell_inset,
+            tile_side,
+            tile_side,
         )
         painter.setBrush(fill)
-        painter.setPen(QPen(border, max(0.6, geometry.cell_size * 0.02)))
+        border_width = max(0.6, geometry.cell_size * 0.02)
+        painter.setPen(QPen(border, border_width))
         radius = geometry.cell_size * 0.07
         painter.drawRoundedRect(rectangle, radius, radius)
 
@@ -427,22 +488,32 @@ class BoardWidget(QWidget):
             geometry: The finish polygons and current board transform.
         """
         scale = geometry.cell_size
-        painter.setPen(QPen(QColor("#ffffff"), max(0.8, scale * 0.035)))
+        accent_width = max(
+            _ACCENT_PEN_MIN_PIXELS, scale * _ACCENT_PEN_CELL_RATIO
+        )
+        painter.setPen(QPen(QColor("#ffffff"), accent_width))
+        triangle_opacity = 190
         for color, points in geometry.FINISH_POLYGONS.items():
             shade = QColor(PLAYER_COLORS[color])
-            shade.setAlpha(190)
+            shade.setAlpha(triangle_opacity)
             painter.setBrush(shade)
             painter.drawPolygon(
                 QPolygonF(
                     [QPointF(*geometry.point(*point)) for point in points]
                 )
             )
-        badge = _grid_rect(geometry, 6.85, 7.22, 1.3, 0.56)
+        badge_column, badge_row = 6.85, 7.22
+        badge_width, badge_height = 1.3, 0.56
+        badge = _grid_rect(
+            geometry, badge_column, badge_row, badge_width, badge_height
+        )
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor("#ffffff"))
-        painter.drawRoundedRect(badge, scale * 0.15, scale * 0.15)
+        badge_radius = scale * 0.15
+        painter.drawRoundedRect(badge, badge_radius, badge_radius)
         font = QFont(self.font())
-        font.setPixelSize(max(5, round(scale * 0.24)))
+        label_size = max(5, round(scale * 0.24))
+        font.setPixelSize(label_size)
         font.setWeight(QFont.Weight.Bold)
         painter.setFont(font)
         painter.setPen(QColor("#24334b"))

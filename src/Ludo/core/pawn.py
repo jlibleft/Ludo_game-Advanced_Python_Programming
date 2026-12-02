@@ -10,7 +10,7 @@ __all__ = ("Pawn",)
 
 @dataclass(frozen=True, slots=True)
 class Pawn:
-    """One of four pawns: base -1, track 0..51, stretch 52..56, finish 57."""
+    """One of a player's pawns, with logical progress defined by Board."""
 
     id: int
     progress: int = Board.BASE
@@ -21,7 +21,9 @@ class Pawn:
             type(self.id) is not int
             or not 0 <= self.id < Board.PAWNS_PER_PLAYER
         ):
-            raise InvalidSetupError("Pawn IDs must be integers from 0 to 3.")
+            raise InvalidSetupError(
+                f"Pawn IDs must be integers from 0 to {Board.PAWNS_PER_PLAYER - 1}."
+            )
         Board.validate_progress(self.progress)
 
     @property
@@ -38,6 +40,6 @@ class Pawn:
         """Check whether the pawn has reached the finish.
 
         Returns:
-            True when progress is 57; otherwise False.
+            True when progress is Board.FINISH; otherwise False.
         """
         return self.progress == Board.FINISH

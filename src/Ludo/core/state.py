@@ -20,7 +20,7 @@ class GameState:
     winner: PlayerColor | None = None
 
     MIN_PLAYERS: ClassVar[int] = 1
-    MAX_PLAYERS: ClassVar[int] = 4
+    MAX_PLAYERS: ClassVar[int] = len(PlayerColor)
 
     def __post_init__(self) -> None:
         """Validate the roster, turn phase, winner, and board occupancy."""
@@ -67,13 +67,16 @@ class GameState:
                 occupants[square] = player.color
 
     def _validate_player_count(self) -> None:
-        """Require an immutable roster containing two to four Players."""
+        """Require an immutable roster within the snapshot player limits."""
         if (
             not isinstance(self.players, tuple)
             or not self.MIN_PLAYERS <= len(self.players) <= self.MAX_PLAYERS
             or any(not isinstance(player, Player) for player in self.players)
         ):
-            raise InvalidSetupError("A game needs a tuple of 2 to 4 players.")
+            raise InvalidSetupError(
+                f"A snapshot needs a tuple of {self.MIN_PLAYERS} to "
+                f"{self.MAX_PLAYERS} players."
+            )
 
     def _validate_active_player_index(self) -> None:
         """Require an integer index identifying a player in the roster."""

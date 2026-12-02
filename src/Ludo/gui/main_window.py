@@ -23,6 +23,12 @@ from Ludo.gui.game_sidebar import GameSidebar
 
 __all__ = ("MainWindow",)
 
+_WINDOW_MARGINS = (28, 20, 28, 16)  # Left, top, right, bottom in pixels.
+_WINDOW_SPACING = 8
+_SPACE_BELOW_SUBTITLE = 4
+_BOARD_SIDEBAR_GAP = 16
+_SIDEBAR_WIDTH = 270
+
 
 class MainWindow(QMainWindow):
     """Host the board and controls for one local multiplayer game."""
@@ -55,8 +61,8 @@ class MainWindow(QMainWindow):
         central_area = QWidget(self)
         central_area.setObjectName("centralArea")
         layout = QVBoxLayout(central_area)
-        layout.setContentsMargins(28, 20, 28, 16)
-        layout.setSpacing(8)
+        layout.setContentsMargins(*_WINDOW_MARGINS)
+        layout.setSpacing(_WINDOW_SPACING)
         header = QHBoxLayout()
         title = QLabel("Ludo", central_area)
         title.setObjectName("title")
@@ -69,10 +75,10 @@ class MainWindow(QMainWindow):
         subtitle = QLabel("Chińczyk · Local multiplayer", central_area)
         subtitle.setObjectName("subtitle")
         layout.addWidget(subtitle)
-        layout.addSpacing(4)
+        layout.addSpacing(_SPACE_BELOW_SUBTITLE)
 
         body = QHBoxLayout()
-        body.setSpacing(16)
+        body.setSpacing(_BOARD_SIDEBAR_GAP)
         self.board_widget = BoardWidget(
             central_area, state=self.controller.state
         )
@@ -80,7 +86,7 @@ class MainWindow(QMainWindow):
         self._sidebar = GameSidebar(central_area)
         sidebar_scroll = QScrollArea(central_area)
         sidebar_scroll.setObjectName("sidebarScroll")
-        sidebar_scroll.setFixedWidth(270)
+        sidebar_scroll.setFixedWidth(_SIDEBAR_WIDTH)
         sidebar_scroll.setWidgetResizable(True)
         sidebar_scroll.setHorizontalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff
