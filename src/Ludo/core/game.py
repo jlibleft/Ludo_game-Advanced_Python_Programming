@@ -18,6 +18,8 @@ from Ludo.core.state import GameState
 
 __all__ = ("Game", "GameEngine")
 
+_MIN_NEW_GAME_PLAYERS = 2
+
 
 class GameEngine:
     """Own a game snapshot and accept only valid roll/move operations."""
@@ -110,12 +112,22 @@ class GameEngine:
     ) -> GameState:
         """Start a new game with the selected player colors.
 
+        Args:
+            colors: Two to four distinct colors in turn order.
+            bot_colors: Selected roster colors to control automatically.
+
         Returns:
             The new GameState with all pawns in base and no pending roll or
             winner.
         """
+        roster_error = (
+            f"Provide a sequence of {_MIN_NEW_GAME_PLAYERS} to "
+            f"{GameState.MAX_PLAYERS} colors."
+        )
         if isinstance(colors, (str, bytes)):
-            raise InvalidSetupError("Provide a sequence of 2 to 4 colors.")
+            raise InvalidSetupError(roster_error)
+        if isinstance(bot_colors, (str, bytes)):
+            raise InvalidSetupError("Provide a sequence of bot colors.")
         try:
             parsed_colors = [PlayerColor(color) for color in colors]
             bot_set = {PlayerColor(color) for color in bot_colors}
@@ -127,8 +139,16 @@ class GameEngine:
         if len(set(parsed_colors)) != len(parsed_colors):
             raise InvalidSetupError("Colors must be distinct.")
 
-        if not (2 <= len(parsed_colors) <= 4):
-            raise InvalidSetupError("Provide a sequence of 2 to 4 colors.")
+        if (
+            not _MIN_NEW_GAME_PLAYERS
+            <= len(parsed_colors)
+            <= GameState.MAX_PLAYERS
+        ):
+            raise InvalidSetupError(roster_error)
+        if not bot_set.issubset(parsed_colors):
+            raise InvalidSetupError(
+                "Bot colors must belong to the player roster."
+            )
 
         players = tuple(
             Player(
@@ -232,7 +252,11 @@ class GameEngine:
 
     @property
     def is_bot_turn(self) -> bool:
-        """Check whether the active player is controlled by a bot and the game is ongoing."""
+        """Identify a bot-owned turn in an unfinished game.
+
+        Returns:
+            True when the current player is a bot and there is no winner.
+        """
         if self._state.winner is not None or self.active_player is None:
             return False
         return self.active_player.role == PlayerRole.BOT

@@ -11,11 +11,17 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from Ludo.core.player import PlayerColor
+from Ludo.core.board import Board
+from Ludo.core.player import PlayerColor, PlayerRole
 from Ludo.core.state import GameState
 from Ludo.gui.styles import PLAYER_COLORS
 
 __all__ = ("GameSidebar",)
+
+_SIDEBAR_PADDING = 16
+_CONTROL_SPACING = 6
+_STATUS_MINIMUM_HEIGHT = 52
+_MIN_HUMAN_PLAYERS = 1
 
 
 class GameSidebar(QFrame):
@@ -33,8 +39,9 @@ class GameSidebar(QFrame):
         super().__init__(parent)
         self.setObjectName("gameSidebar")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(6)
+        padding = _SIDEBAR_PADDING
+        layout.setContentsMargins(padding, padding, padding, padding)
+        layout.setSpacing(_CONTROL_SPACING)
         heading = QLabel("CURRENT PLAYER", self)
         heading.setProperty("role", "sectionHeading")
         layout.addWidget(heading)
@@ -53,12 +60,12 @@ class GameSidebar(QFrame):
             name.setProperty("playerColor", color.value)
             row_layout.addWidget(name)
             row_layout.addStretch()
-            count = QLabel("0/4 finished", row)
-            count.setObjectName(f"{color.value}FinishCount")
-            count.setProperty("role", "muted")
-            row_layout.addWidget(count)
+            finish_label = QLabel(f"0/{Board.PAWNS_PER_PLAYER} finished", row)
+            finish_label.setObjectName(f"{color.value}FinishCount")
+            finish_label.setProperty("role", "muted")
+            row_layout.addWidget(finish_label)
             self._player_rows[color] = row
-            self._finish_counts[color] = count
+            self._finish_counts[color] = finish_label
             layout.addWidget(row)
 
         self._dice_result = QLabel("—", self)
@@ -85,7 +92,7 @@ class GameSidebar(QFrame):
         self._status.setObjectName("gameStatus")
         self._status.setTextFormat(Qt.TextFormat.PlainText)
         self._status.setWordWrap(True)
-        self._status.setMinimumHeight(52)
+        self._status.setMinimumHeight(_STATUS_MINIMUM_HEIGHT)
         layout.addWidget(self._status)
         layout.addStretch()
 
@@ -94,21 +101,22 @@ class GameSidebar(QFrame):
         layout.addWidget(players_heading)
         self._player_count = QComboBox(self)
         self._player_count.setObjectName("playerCount")
-        for count in range(GameState.MIN_PLAYERS, GameState.MAX_PLAYERS + 1):
-            self._player_count.addItem(f"{count} human players", count)
+        for count in range(_MIN_HUMAN_PLAYERS, GameState.MAX_PLAYERS + 1):
+            noun = "player" if count == 1 else "players"
+            self._player_count.addItem(f"{count} human {noun}", count)
         layout.addWidget(self._player_count)
         new_game_button = QPushButton("New Game", self)
         new_game_button.setObjectName("newGameButton")
         new_game_button.clicked.connect(self.new_game_requested)
         layout.addWidget(new_game_button)
-        self._displayed_player_count: int | None = None
+        self._displayed_human_count: int | None = None
 
     @property
     def selected_player_count(self) -> int:
         """Read the number of humans chosen for the next new game.
 
         Returns:
-            The selected player count from the engine's supported range.
+            The selected number of humans, from one to four.
         """
         return int(self._player_count.currentData())
 
@@ -157,11 +165,16 @@ class GameSidebar(QFrame):
                     pawn.finished for pawn in players[player_color].pawns
                 )
                 self._finish_counts[player_color].setText(
-                    f"{finished}/4 finished"
+                    f"{finished}/{Board.PAWNS_PER_PLAYER} finished"
                 )
-        if self._displayed_player_count != len(state.players):
+        human_count = sum(
+            player.role == PlayerRole.HUMAN for player in state.players
+        )
+        if self._displayed_human_count != human_count:
             # Keep the next game's selection while the current game advances.
             self._player_count.setCurrentIndex(
-                self._player_count.findData(len(state.players))
+                self._player_count.findData(
+                    max(_MIN_HUMAN_PLAYERS, human_count)
+                )
             )
-            self._displayed_player_count = len(state.players)
+            self._displayed_human_count = human_count
