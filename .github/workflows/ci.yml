@@ -48,4 +48,4 @@ jobs:
       - name: Run pytest
         env:
           QT_QPA_PLATFORM: offscreen
-        run: uv run --locked pytest
+        run: uv run --locked pytest --verbose --capture=tee-sys

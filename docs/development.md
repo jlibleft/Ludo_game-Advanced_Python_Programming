@@ -77,6 +77,11 @@ check, mypy, and pytest. Before pytest, it installs the Ubuntu libraries
 `libegl1`, `libgl1`, and `libxkbcommon0` needed to load PySide6 with the
 offscreen backend.
 
+CI prints individual test names and keeps native Qt error output visible.
+The lockfile uses PySide6 6.11.3 because 6.12.0 can abort Python 3.11 during
+repeated board paints. Verify the full GUI suite on Python 3.11 when
+revisiting the PySide6 upper bound.
+
 ## Generated files
 
 Generated files have one ignored home: `.cache/`.
