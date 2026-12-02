@@ -177,5 +177,6 @@ class MainWindow(QMainWindow):
         Args:
             event: The Qt request to close this window.
         """
+        self.controller.stop()
         self._victory_dialog.close()
         super().closeEvent(event)

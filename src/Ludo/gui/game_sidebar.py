@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from Ludo.core.player import PlayerColor
+from Ludo.core.player import PlayerColor, PlayerRole
 from Ludo.core.state import GameState
 from Ludo.gui.styles import PLAYER_COLORS
 
@@ -94,21 +94,22 @@ class GameSidebar(QFrame):
         layout.addWidget(players_heading)
         self._player_count = QComboBox(self)
         self._player_count.setObjectName("playerCount")
-        for count in range(GameState.MIN_PLAYERS, GameState.MAX_PLAYERS + 1):
-            self._player_count.addItem(f"{count} human players", count)
+        for count in range(1, GameState.MAX_PLAYERS + 1):
+            noun = "player" if count == 1 else "players"
+            self._player_count.addItem(f"{count} human {noun}", count)
         layout.addWidget(self._player_count)
         new_game_button = QPushButton("New Game", self)
         new_game_button.setObjectName("newGameButton")
         new_game_button.clicked.connect(self.new_game_requested)
         layout.addWidget(new_game_button)
-        self._displayed_player_count: int | None = None
+        self._displayed_human_count: int | None = None
 
     @property
     def selected_player_count(self) -> int:
         """Read the number of humans chosen for the next new game.
 
         Returns:
-            The selected player count from the engine's supported range.
+            The selected number of humans, from one to four.
         """
         return int(self._player_count.currentData())
 
@@ -159,9 +160,12 @@ class GameSidebar(QFrame):
                 self._finish_counts[player_color].setText(
                     f"{finished}/4 finished"
                 )
-        if self._displayed_player_count != len(state.players):
+        human_count = sum(
+            player.role == PlayerRole.HUMAN for player in state.players
+        )
+        if self._displayed_human_count != human_count:
             # Keep the next game's selection while the current game advances.
             self._player_count.setCurrentIndex(
-                self._player_count.findData(len(state.players))
+                self._player_count.findData(max(1, human_count))
             )
-            self._displayed_player_count = len(state.players)
+            self._displayed_human_count = human_count

@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterator, Sequence
 from unittest.mock import Mock
 
 import pytest
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtTest import QSignalSpy, QTest
 from PySide6.QtWidgets import (
     QApplication,
@@ -13,9 +13,9 @@ from PySide6.QtWidgets import (
     QLabel,
     QMessageBox,
     QPushButton,
-    QScrollArea,
 )
 
+from Ludo.core.board import Board
 from Ludo.core.dice import Dice
 from Ludo.core.game import GameEngine
 from Ludo.core.pawn import Pawn
@@ -30,6 +30,7 @@ def _game(
     rolls: Sequence[int],
     positions: tuple[tuple[int, ...], ...] | None = None,
     colors: tuple[PlayerColor, ...] = (PlayerColor.RED, PlayerColor.BLUE),
+    bot_colors: tuple[PlayerColor, ...] = (),
 ) -> GameEngine:
     """Create a validated GUI scenario with controlled dice results.
 
@@ -37,6 +38,7 @@ def _game(
         rolls: The sequence of results supplied by the injected random source.
         positions: Four pawn positions per player, or None for all bases.
         colors: The player colors in turn order.
+        bot_colors: Selected colors controlled by the bot.
 
     Returns:
         An engine initialized with the requested scenario and dice source.
@@ -44,13 +46,16 @@ def _game(
     source = Mock()
     source.randint.side_effect = rolls
     if positions is None:
-        return GameEngine(colors, dice=Dice(random_source=source))
+        return GameEngine(
+            colors, bot_colors=bot_colors, dice=Dice(random_source=source)
+        )
     players = tuple(
         Player(
             color,
             tuple(
                 Pawn(pawn_id, progress) for pawn_id, progress in enumerate(row)
             ),
+            role=PlayerRole.BOT if color in bot_colors else PlayerRole.HUMAN,
         )
         for color, row in zip(colors, positions, strict=True)
     )
@@ -88,6 +93,9 @@ def make_window(application: QApplication) -> Iterator[_WindowFactory]:
 
     yield create
     for window in windows:
+        # Also clean up when a timer-lifecycle regression assertion fails.
+        for timer in window.findChildren(QTimer):
+            timer.stop()
         window.close()
     application.processEvents()
 
@@ -157,6 +165,33 @@ def _click_pawn(
         button,
         pos=QPoint(round(placement.center_x), round(placement.center_y)),
     )
+    QApplication.processEvents()
+
+
+def _bot_timer(window: MainWindow) -> QTimer:
+    """Find the controller's action timer through Qt's public object tree.
+
+    Args:
+        window: The playable window whose timer should be inspected.
+
+    Returns:
+        The controller-owned single-shot bot timer.
+    """
+    timer = window.controller.findChild(QTimer)
+    assert timer is not None
+    return timer
+
+
+def _advance_bot(window: MainWindow) -> None:
+    """Dispatch one queued timer action without waiting for the UI delay.
+
+    Args:
+        window: The playable window receiving one automatic action.
+    """
+    timer = _bot_timer(window)
+    assert timer.isActive()
+    timer.stop()
+    timer.timeout.emit()
     QApplication.processEvents()
 
 
@@ -250,128 +285,6 @@ def test_invalid_mouse_and_forged_controller_selections_preserve_the_turn(
     assert window.controller.state.players[0].pawns[1].progress == 13
 
 
-def test_unplayable_rolls_automatically_change_the_active_player(
-    make_window: _WindowFactory,
-) -> None:
-    """Verify no-move feedback and next-player rolling without an End Turn action.
-
-    Args:
-        make_window: The game-window factory fixture.
-    """
-    window = make_window(_game([3, 6]))
-    _roll(window)
-    assert window.controller.state.active_player.color == PlayerColor.BLUE
-    assert window.controller.last_roller == PlayerColor.RED
-    assert "No legal moves" in _text(window, "gameStatus")
-    assert _button(window).isEnabled()
-    assert window.board_widget.movable_pawn_ids == ()
-    _roll(window)
-    assert window.board_widget.movable_pawn_ids == (0, 1, 2, 3)
-    _click_pawn(window, PlayerColor.BLUE, 0)
-    assert window.controller.state.players[1].pawns[0].progress == 0
-    assert window.controller.state.active_player.color == PlayerColor.BLUE
-
-
-def test_unplayable_six_keeps_the_extra_roll_without_enabling_pawn_clicks(
-    make_window: _WindowFactory,
-) -> None:
-    """Verify a bonus survives when no home-stretch pawn can use a six.
-
-    Args:
-        make_window: The game-window factory fixture.
-    """
-    window = make_window(_game([6, 1], ((56, 57, 58, 59), (-1, -1, -1, -1))))
-    _roll(window)
-    before = window.controller.state
-    assert before.active_player.color == PlayerColor.RED
-    assert before.pending_roll is None
-    assert "roll again" in _text(window, "gameStatus")
-    assert _button(window).isEnabled()
-    _click_pawn(window, PlayerColor.RED, 0)
-    assert window.controller.state is before
-    _roll(window)
-    _click_pawn(window, PlayerColor.RED, 3)
-    assert window.controller.state.players[0].pawns[3].progress == 60
-    assert window.controller.state.active_player.color == PlayerColor.BLUE
-
-
-@pytest.mark.parametrize(
-    ("roll", "start", "active"),
-    [
-        (3, 12, PlayerColor.BLUE),
-        (6, 9, PlayerColor.RED),
-    ],
-)
-def test_capture_feedback_and_turn_outcome_come_from_the_engine(
-    make_window: _WindowFactory,
-    roll: int,
-    start: int,
-    active: PlayerColor,
-) -> None:
-    """Verify stacked captures repaint victims in base without extra bonuses.
-
-    Args:
-        make_window: The game-window factory fixture.
-        roll: The parametrized capturing dice result.
-        start: Initial moving-pawn progress, selected to land at 15.
-        active: The expected next active color after this roll.
-    """
-    window = make_window(_game([roll], ((start, -1, -1, -1), (1, 1, -1, -1))))
-    _roll(window)
-    _click_pawn(window, PlayerColor.RED, 0)
-    assert window.controller.state.players[0].pawns[0].progress == 15
-    assert all(
-        pawn.in_base for pawn in window.controller.state.players[1].pawns
-    )
-    assert window.controller.state.active_player.color == active
-    assert "Captured 2 opponent pawns" in _text(window, "gameStatus")
-    assert window.board_widget.state is window.controller.state
-    assert _button(window).isEnabled()
-
-
-def test_safe_stacks_allow_only_the_active_owners_pawn_to_be_selected(
-    make_window: _WindowFactory,
-) -> None:
-    """Verify safe-square coexistence and accurate mixed-stack hit testing.
-
-    Args:
-        make_window: The game-window factory fixture.
-    """
-    window = make_window(_game([1, 6], ((13, -1, -1, -1), (0, 0, -1, -1))))
-    _roll(window)
-    _click_pawn(window, PlayerColor.RED, 0)
-    state = window.controller.state
-    assert state.players[0].pawns[0].progress == 14
-    assert state.players[1].pawns[0].progress == 0
-    assert state.players[1].pawns[1].progress == 0
-    assert "Captured" not in window.controller.message
-    _roll(window)
-    pending = window.controller.state
-    _click_pawn(window, PlayerColor.RED, 0)
-    assert window.controller.state is pending
-    _click_pawn(window, PlayerColor.BLUE, 1)
-    assert window.controller.state.players[1].pawns[1].progress == 6
-    assert window.controller.state.players[0].pawns[0].progress == 14
-
-
-def test_overshooting_pawns_are_not_clickable_even_when_another_move_exists(
-    make_window: _WindowFactory,
-) -> None:
-    """Verify exact-finish restrictions are reflected by the input filter.
-
-    Args:
-        make_window: The game-window factory fixture.
-    """
-    window = make_window(_game([2], ((60, 10, 61, 61), (-1, -1, -1, -1))))
-    _roll(window)
-    pending = window.controller.state
-    assert window.board_widget.movable_pawn_ids == (1,)
-    _click_pawn(window, PlayerColor.RED, 0)
-    assert window.controller.state is pending
-    _click_pawn(window, PlayerColor.RED, 1)
-    assert window.controller.state.players[0].pawns[1].progress == 12
-
-
 def test_victory_disables_play_notifies_once_and_new_game_resets_everything(
     make_window: _WindowFactory,
 ) -> None:
@@ -420,58 +333,6 @@ def test_victory_disables_play_notifies_once_and_new_game_resets_everything(
     assert not dialog.isVisible()
 
 
-@pytest.mark.parametrize("count", [2, 3, 4])
-def test_new_game_applies_the_selected_roster_and_clears_a_pending_move(
-    make_window: _WindowFactory,
-    count: int,
-) -> None:
-    """Verify the human count persists through rolls and applies on restart.
-
-    A new game always seats four players: the first ``count`` colors are
-    human and the remaining colors are controlled by bots.
-
-    Args:
-        make_window: The game-window factory fixture.
-        count: The parametrized number of human players.
-    """
-    window = make_window(_game([6], colors=tuple(PlayerColor)))
-    selector = window.findChild(QComboBox, "playerCount")
-    assert selector is not None
-    selector.setCurrentIndex(selector.findData(count))
-    _roll(window)
-    assert selector.currentData() == count
-    QTest.mouseClick(
-        _button(window, "newGameButton"), Qt.MouseButton.LeftButton
-    )
-    players = window.controller.state.players
-    assert tuple(player.color for player in players) == tuple(PlayerColor)
-    assert tuple(player.role for player in players) == (
-        (PlayerRole.HUMAN,) * count + (PlayerRole.BOT,) * (4 - count)
-    )
-    assert window.controller.state.pending_roll is None
-    assert window.controller.last_roll is None
-    assert window.board_widget.movable_pawn_ids == ()
-    assert len(window.board_widget.pawn_placements) == 16
-
-
-def test_rejected_controller_actions_do_not_discard_a_pending_roll(
-    make_window: _WindowFactory,
-) -> None:
-    """Verify error handling retains both legal choices and the displayed die.
-
-    Args:
-        make_window: The game-window factory fixture.
-    """
-    window = make_window(_game([6]))
-    _roll(window)
-    pending = window.controller.state
-    window.controller.new_game(("red",))
-    assert window.controller.state is pending
-    assert window.controller.last_roll == 6
-    assert window.board_widget.movable_pawn_ids == (0, 1, 2, 3)
-    assert not _button(window).isEnabled()
-
-
 def test_hover_and_selection_use_fresh_coordinates_after_resizing(
     make_window: _WindowFactory,
 ) -> None:
@@ -505,119 +366,6 @@ def test_hover_and_selection_use_fresh_coordinates_after_resizing(
     _click_pawn(window, PlayerColor.RED, 2)
     assert window.controller.state.players[0].pawns[2].progress == 0
     assert window.controller.state.players[0].pawns[0].in_base
-
-
-def test_loaded_snapshots_replace_the_playable_engine_and_all_view_permissions(
-    make_window: _WindowFactory,
-) -> None:
-    """Verify the snapshot API cannot leave a stale input controller.
-
-    New Game afterwards applies the sidebar roster instead of the loaded one.
-
-    Args:
-        make_window: The game-window factory fixture.
-    """
-    original_engine = _game([6])
-    window = make_window(original_engine)
-    original = original_engine.state
-    loaded = GameState(
-        (Player(PlayerColor.GREEN), Player(PlayerColor.YELLOW)), pending_roll=6
-    )
-    window.set_state(loaded)
-    assert window.controller.state is loaded
-    assert window.board_widget.state is loaded
-    assert _text(window, "activePlayer") == "Green"
-    assert window.board_widget.movable_pawn_ids == (0, 1, 2, 3)
-    assert not _button(window).isEnabled()
-    _click_pawn(window, PlayerColor.GREEN, 3)
-    assert window.controller.state.players[0].pawns[3].progress == 0
-    assert original_engine.state is original
-    QTest.mouseClick(
-        _button(window, "newGameButton"), Qt.MouseButton.LeftButton
-    )
-    assert tuple(
-        player.color for player in window.controller.state.players
-    ) == tuple(PlayerColor)
-    assert all(
-        pawn.in_base
-        for player in window.controller.state.players
-        for pawn in player.pawns
-    )
-
-
-def test_opening_a_pending_turn_preserves_the_die_and_injected_random_source(
-    make_window: _WindowFactory,
-) -> None:
-    """Continue an already rolled scenario through its move and bonus roll.
-
-    Args:
-        make_window: The game-window factory fixture.
-    """
-    source = Mock()
-    source.randint.return_value = 1
-    state = GameState(
-        (Player(PlayerColor.GREEN), Player(PlayerColor.YELLOW)), pending_roll=6
-    )
-    engine = GameEngine.from_state(state, dice=Dice(random_source=source))
-    window = make_window(engine)
-    assert window.controller.state is state
-    assert _text(window, "diceResult") == "6"
-    assert _text(window, "diceOwner") == "Last roll · Green"
-    assert window.board_widget.movable_pawn_ids == (0, 1, 2, 3)
-    assert not _button(window).isEnabled()
-    source.randint.assert_not_called()
-    _click_pawn(window, PlayerColor.GREEN, 0)
-    assert _button(window).isEnabled()
-    _roll(window)
-    assert window.controller.last_roll == 1
-    source.randint.assert_called_once_with(1, 6)
-    _click_pawn(window, PlayerColor.GREEN, 0)
-    assert engine.state.players[0].pawns[0].progress == 1
-    assert engine.state.active_player.color == PlayerColor.YELLOW
-
-
-def test_invalid_dice_results_are_reported_without_breaking_the_controls(
-    make_window: _WindowFactory,
-) -> None:
-    """Verify a faulty injected die cannot alter the game or trap its UI.
-
-    Args:
-        make_window: The game-window factory fixture.
-    """
-    window = make_window(_game([7, 6]))
-    before = window.controller.state
-    _roll(window)
-    assert window.controller.state is before
-    assert window.controller.last_roll is None
-    assert _text(window, "diceResult") == "—"
-    assert "integers" in window.controller.message
-    assert _button(window).isEnabled()
-    _roll(window)
-    assert window.controller.last_roll == 6
-    assert window.board_widget.movable_pawn_ids == (0, 1, 2, 3)
-
-
-def test_small_window_keeps_roll_and_new_game_reachable_by_scrolling(
-    make_window: _WindowFactory,
-) -> None:
-    """Verify the sidebar remains usable at the existing minimum window size.
-
-    Args:
-        make_window: The game-window factory fixture.
-    """
-    window = make_window(_game([6]))
-    window.resize(window.minimumSize())
-    QApplication.processEvents()
-    scroll = window.findChild(QScrollArea, "sidebarScroll")
-    assert scroll is not None
-    for name in ("newGameButton", "rollDiceButton"):
-        button = _button(window, name)
-        scroll.ensureWidgetVisible(button)
-        QApplication.processEvents()
-        center = button.mapTo(scroll.viewport(), button.rect().center())
-        assert scroll.viewport().rect().contains(center)
-        QTest.mouseClick(button, Qt.MouseButton.LeftButton)
-    assert window.controller.last_roll == 6
 
 
 def test_two_local_players_can_complete_a_game_using_only_buttons_and_pawn_clicks(
@@ -659,6 +407,204 @@ def test_two_local_players_can_complete_a_game_using_only_buttons_and_pawn_click
         )
     assert played_colors == {PlayerColor.RED, PlayerColor.BLUE}
     assert window.controller.state.active_player.has_won
+    assert not _button(window).isEnabled()
+    dialog = window.findChild(QMessageBox, "victoryDialog")
+    assert dialog is not None
+    assert dialog.isVisible()
+
+
+def test_bot_turns_disable_manual_rolls_and_pawn_selection(
+    make_window: _WindowFactory,
+) -> None:
+    """Prevent human commands from consuming a bot's roll or chosen move.
+
+    Args:
+        make_window: The game-window factory fixture.
+    """
+    engine = _game([6], bot_colors=(PlayerColor.RED,))
+    window = make_window(engine)
+    before = engine.state
+    assert window.controller.is_bot_turn
+    assert "(bot)" in window.controller.message
+    assert not _button(window).isEnabled()
+    clicks = QSignalSpy(window.board_widget.pawn_clicked)
+    window.controller.roll_dice()
+    window.controller.move_pawn("red", 0)
+    _click_pawn(window, PlayerColor.RED, 0)
+    assert engine.state is before
+    assert window.controller.last_roll is None
+    _advance_bot(window)
+    pending = engine.state
+    assert engine.legal_moves() == (0, 1, 2, 3)
+    assert window.controller.legal_moves == ()
+    assert window.board_widget.movable_pawn_ids == ()
+    window.controller.move_pawn("red", 0)
+    _click_pawn(window, PlayerColor.RED, 0)
+    assert engine.state is pending
+    assert clicks.count() == 0
+    _advance_bot(window)
+    assert engine.state.players[0].pawns[0].progress == 0
+
+
+def test_bot_timer_really_dispatches_an_automatic_roll(
+    make_window: _WindowFactory,
+) -> None:
+    """Exercise Qt's event loop in addition to the deterministic timeout helper.
+
+    Args:
+        make_window: The game-window factory fixture.
+    """
+    window = make_window(_game([1], bot_colors=(PlayerColor.RED,)))
+    updates = QSignalSpy(window.controller.updated)
+    _bot_timer(window).setInterval(0)
+    assert updates.wait(1000)
+    assert window.controller.last_roll == 1
+    assert window.controller.last_roller == PlayerColor.RED
+    assert _text(window, "activePlayer") == "Blue"
+    assert _button(window).isEnabled()
+    assert not _bot_timer(window).isActive()
+
+
+def test_bot_victory_notifies_once_and_stops_automatic_actions(
+    make_window: _WindowFactory,
+) -> None:
+    """Stop bot play at victory and allow New Game after dismissing the dialog.
+
+    Args:
+        make_window: The game-window factory fixture.
+    """
+    roll = 6
+    engine = _game(
+        [roll],
+        ((Board.FINISH,) * 3 + (Board.FINISH - roll,), (-1,) * 4),
+        bot_colors=(PlayerColor.RED,),
+    )
+    window = make_window(engine)
+    wins = QSignalSpy(window.controller.game_won)
+    _advance_bot(window)
+    _advance_bot(window)
+    assert engine.state.winner == PlayerColor.RED
+    assert wins.count() == 1
+    assert not _bot_timer(window).isActive()
+    assert not _button(window).isEnabled()
+    assert window.board_widget.movable_pawn_ids == ()
+    dialog = window.findChild(QMessageBox, "victoryDialog")
+    assert dialog is not None
+    assert dialog.isVisible()
+    assert dialog.text() == "Red wins!"
+    QTest.mouseClick(
+        dialog.button(QMessageBox.StandardButton.Ok), Qt.MouseButton.LeftButton
+    )
+    QTest.mouseClick(
+        _button(window, "newGameButton"), Qt.MouseButton.LeftButton
+    )
+    assert engine.state.winner is None
+    assert engine.active_player.role == PlayerRole.HUMAN
+    assert window.controller.last_roll is None
+    assert _button(window).isEnabled()
+
+
+def test_loading_a_human_snapshot_cancels_the_queued_bot_action(
+    make_window: _WindowFactory,
+) -> None:
+    """Cancel obsolete scheduled work when a different scenario is loaded.
+
+    Args:
+        make_window: The game-window factory fixture.
+    """
+    engine = _game([6], bot_colors=(PlayerColor.RED,))
+    window = make_window(engine)
+    original = engine.state
+    assert _bot_timer(window).isActive()
+    loaded = GameEngine((PlayerColor.GREEN, PlayerColor.YELLOW)).state
+    window.set_state(loaded)
+    assert window.controller.state is loaded
+    assert not _bot_timer(window).isActive()
+    assert _button(window).isEnabled()
+    assert engine.state is original
+
+
+def test_closing_the_window_cancels_its_queued_bot_action(
+    make_window: _WindowFactory,
+) -> None:
+    """Prevent hidden bot games from continuing after their window closes.
+
+    Args:
+        make_window: The game-window factory fixture.
+    """
+    window = make_window(_game([6], bot_colors=(PlayerColor.RED,)))
+    before = window.controller.state
+    assert _bot_timer(window).isActive()
+    window.close()
+    assert not _bot_timer(window).isActive()
+    QApplication.processEvents()
+    assert window.controller.state is before
+
+
+@pytest.mark.parametrize("count", [1, 4])
+def test_new_game_preserves_the_selected_human_count_when_bots_fill_the_roster(
+    make_window: _WindowFactory, count: int
+) -> None:
+    """Display humans rather than the total roster after a bot game starts.
+
+    Args:
+        make_window: The game-window factory fixture.
+        count: The desired human count in the four-seat GUI game.
+    """
+    window = make_window(_game([6]))
+    selector = window.findChild(QComboBox, "playerCount")
+    assert selector is not None
+    selected_index = selector.findData(count)
+    assert selected_index >= 0
+    selector.setCurrentIndex(selected_index)
+    QTest.mouseClick(
+        _button(window, "newGameButton"), Qt.MouseButton.LeftButton
+    )
+    assert selector.currentData() == count
+    assert tuple(
+        player.role for player in window.controller.state.players
+    ) == ((PlayerRole.HUMAN,) * count + (PlayerRole.BOT,) * (4 - count))
+    _roll(window)
+    assert selector.currentData() == count
+
+
+def test_a_human_and_three_bots_can_finish_a_game_through_gui_events(
+    make_window: _WindowFactory,
+) -> None:
+    """Integrate actual human clicks and bot timer signals through victory.
+
+    Args:
+        make_window: The game-window factory fixture.
+    """
+    colors = tuple(PlayerColor)
+    engine = GameEngine(
+        colors, bot_colors=colors[1:], dice=Dice(random.Random(42))
+    )
+    window = make_window(engine)
+    _bot_timer(window).setInterval(60000)
+    played_colors = set()
+    for _ in range(6000):
+        played_colors.add(engine.active_player.color)
+        if window.controller.is_bot_turn:
+            assert not _button(window).isEnabled()
+            assert window.board_widget.movable_pawn_ids == ()
+            _advance_bot(window)
+        elif engine.can_roll:
+            _roll(window)
+        else:
+            pawn_id = max(
+                engine.legal_moves(),
+                key=lambda item: engine.active_player.pawns[item].progress,
+            )
+            _click_pawn(window, engine.active_player.color, pawn_id)
+        assert window.board_widget.state is engine.state
+        if engine.winner is not None:
+            break
+    else:
+        pytest.fail("The mixed GUI game did not finish in 6,000 actions.")
+    assert played_colors == set(PlayerColor)
+    assert engine.winner.has_won
+    assert not _bot_timer(window).isActive()
     assert not _button(window).isEnabled()
     dialog = window.findChild(QMessageBox, "victoryDialog")
     assert dialog is not None

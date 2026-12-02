@@ -7,7 +7,7 @@ from PySide6.QtCore import QObject, QTimer, Signal, Slot
 from Ludo.core.bot import Bot
 from Ludo.core.exceptions import GameError
 from Ludo.core.game import GameEngine
-from Ludo.core.player import PlayerColor, PlayerRole
+from Ludo.core.player import PlayerColor
 from Ludo.core.state import GameState
 
 BOT_DELAY_MS = 1500
@@ -52,22 +52,31 @@ class GameController(QObject):
 
     @property
     def is_bot_turn(self) -> bool:
-        """Return True when the game is active and the current player is a bot."""
-        return (
-            self.state.winner is None
-            and self.state.active_player.role == PlayerRole.BOT
-        )
+        """Expose the engine's bot ownership for the current turn.
+
+        Returns:
+            True when a bot owns the unfinished game turn.
+        """
+        return self._engine.is_bot_turn
 
     @property
     def can_roll(self) -> bool:
-        """Allow manual rolling only during a human player's turn."""
+        """Allow manual rolling only during a human player's turn.
+
+        Returns:
+            True when the active human is ready to roll.
+        """
         if self.is_bot_turn:
             return False
         return self._engine.can_roll
 
     @property
     def legal_moves(self) -> tuple[int, ...]:
-        """Expose selectable pawn IDs only during a human player's turn."""
+        """Expose selectable pawn IDs only during a human player's turn.
+
+        Returns:
+            Legal human pawn IDs, or an empty tuple during bot turns.
+        """
         if self.is_bot_turn:
             return ()
         return self._engine.legal_moves()
@@ -202,6 +211,7 @@ class GameController(QObject):
         except GameError as error:
             self._reject(error)
             return
+        self.stop()
         self._reset_feedback()
         self._message = f"New game. {self._turn_prompt()}"
         self.updated.emit()
@@ -214,6 +224,7 @@ class GameController(QObject):
             state: The snapshot to load; a fresh default dice source is used.
         """
         self._engine = GameEngine.from_state(state)
+        self.stop()
         self._reset_feedback()
         self._message = self._turn_prompt()
         self.updated.emit()
@@ -227,6 +238,8 @@ class GameController(QObject):
         color_name = self.state.active_player.color.value.title()
         if self.state.winner is not None:
             return f"{color_name} wins! All four pawns are finished."
+        if self.is_bot_turn:
+            return f"{color_name} (bot) is playing."
         if self.legal_moves:
             return f"{color_name}: choose a highlighted pawn."
         return f"{color_name}'s turn. Roll the die."
@@ -277,8 +290,14 @@ class GameController(QObject):
 
     def _schedule_bot(self) -> None:
         """Queue the next bot action if it is a bot's turn."""
-        if self.is_bot_turn and not self._bot_timer.isActive():
+        if not self.is_bot_turn:
+            self.stop()
+        elif not self._bot_timer.isActive():
             self._bot_timer.start()
+
+    def stop(self) -> None:
+        """Cancel the queued bot action when restarting or closing its window."""
+        self._bot_timer.stop()
 
     @Slot()
     def _play_bot_step(self) -> None:

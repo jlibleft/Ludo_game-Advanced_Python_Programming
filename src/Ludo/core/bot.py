@@ -5,6 +5,8 @@ from collections.abc import Sequence
 from Ludo.core.board import Board
 from Ludo.core.player import Player
 
+__all__ = ("Bot",)
+
 
 class Bot:
     """Determine bot decisions."""
@@ -20,11 +22,11 @@ class Bot:
 
         Args:
             player: Player whose pawns are being evaluated.
-            roll: Dice roll value applied to determine each pawn's destination.s
+            roll: Dice roll value applied to determine each pawn's destination.
             legal_pawn_ids: Non-empty sequence of valid pawn IDs that can move.
 
         Returns:
-            ID of the chosen pawn with the highest heuristic score.
+            ID of the highest-scoring pawn; ties use the first supplied ID.
         """
         if not legal_pawn_ids:
             raise ValueError("No legal moves available for bot.")

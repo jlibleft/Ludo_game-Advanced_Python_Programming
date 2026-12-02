@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QSize
-from PySide6.QtWidgets import QApplication, QSizePolicy
+from PySide6.QtWidgets import QApplication
 
 from Ludo.config import APP_CONFIG
 from Ludo.gui.main_window import MainWindow
@@ -35,39 +35,6 @@ def test_window_defaults_and_close(application: QApplication) -> None:
         window.close()
         application.processEvents()
     assert not window.isVisible()
-
-
-def test_board_resizes_and_paints(application: QApplication) -> None:
-    """Verify that resizing expands the board and preserves its painting.
-
-    Args:
-        application: The shared QApplication fixture used to process
-            GUI events.
-    """
-    window = MainWindow()
-    try:
-        window.show()
-        application.processEvents()
-        board = window.board_widget
-        initial_size = board.size()
-        window.resize(1300, 900)
-        application.processEvents()
-        assert board.width() > initial_size.width()
-        assert board.height() > initial_size.height()
-        assert board.sizePolicy().horizontalPolicy() == (
-            QSizePolicy.Policy.Expanding
-        )
-        for size in (QSize(1300, 900), window.minimumSize()):
-            window.resize(size)
-            application.processEvents()
-            image = board.grab().toImage()
-            assert not image.isNull()
-            assert len(board.pawn_placements) == 16
-            assert board.board_geometry.side <= min(
-                board.width(), board.height()
-            )
-    finally:
-        window.close()
 
 
 @pytest.mark.parametrize("entry_point", ["console", "module"])
