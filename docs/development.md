@@ -73,7 +73,9 @@ function returning `None`.
 The [GitHub Actions workflow](../.github/workflows/ci.yml) runs on pushes
 to `main` or `master` and on pull requests targeting those branches. It
 uses Python 3.11 with the uv lockfile and runs Ruff linting, the format
-check, mypy, and pytest. Qt tests use the offscreen backend on the runner.
+check, mypy, and pytest. Before pytest, it installs the Ubuntu libraries
+`libegl1`, `libgl1`, and `libxkbcommon0` needed to load PySide6 with the
+offscreen backend.
 
 ## Generated files
 
