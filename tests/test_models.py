@@ -49,12 +49,16 @@ def test_invalid_active_player_index_is_rejected() -> None:
         GameState(players, active_player_index=index)
 
 
-def test_states_reject_mutable_collections_and_duplicate_colors() -> None:
-    """Verify immutable roster requirements and unique player colors."""
+def test_rosters_require_immutable_collections_and_two_distinct_players() -> (
+    None
+):
+    """Verify roster size, immutable collections, and unique colors."""
     red = Player(PlayerColor.RED)
     blue = Player(PlayerColor.BLUE)
     with pytest.raises(InvalidSetupError):
         GameState([red, blue])
+    with pytest.raises(InvalidSetupError, match="2 to 4 players"):
+        GameState((red,))
     with pytest.raises(InvalidSetupError):
         Player(PlayerColor.RED, list(red.pawns))
     with pytest.raises(InvalidSetupError):

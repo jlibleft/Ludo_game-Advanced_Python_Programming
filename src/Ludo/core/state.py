@@ -19,7 +19,7 @@ class GameState:
     pending_roll: int | None = None
     winner: PlayerColor | None = None
 
-    MIN_PLAYERS: ClassVar[int] = 1
+    MIN_PLAYERS: ClassVar[int] = 2
     MAX_PLAYERS: ClassVar[int] = len(PlayerColor)
 
     def __post_init__(self) -> None:

@@ -1,63 +1,44 @@
 # Getting started
 
-## Requirements and installation
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and clone
+or extract the project. Open a terminal in the folder containing
+`pyproject.toml`. Follow the [README quick start](../README.md). uv creates
+`.venv` and can download Python 3.11 automatically. You can also use an
+existing Python 3.11+ installation by leaving out `--python 3.11`.
 
-Use **Python 3.11 or newer** and [uv](https://docs.astral.sh/uv/getting-started/installation/).
-The runtime uses PySide6 (Qt 6). Development tools are pytest, Ruff, and mypy.
-Dependencies and tool settings are declared in `pyproject.toml`. The committed
-`uv.lock` records exact dependency versions for reproducible environments.
+Use `uv run --locked ludo` each time you want to play. The equivalent module
+entry point is `uv run --locked python -m Ludo.main`. For IDE runs, select the
+project's `.venv` interpreter.
 
-From the repository root, on Linux, macOS, or Windows:
+## Play
 
-```bash
-uv sync --locked
-uv run --locked python tools/configure_cache.py
-uv run --locked ludo
-```
+1. Red starts as a human against three bots. To change the number of humans,
+   choose **Players for New Game** and then **New Game**. Bots fill the
+   remaining seats.
+2. Select **Roll Dice**. Click a pawn with a gold ring, or choose its number
+   under **Move Pawn** in the sidebar. The sidebar only enables legal choices.
+3. The sidebar shows the current player, the last die result and its owner,
+   and what happened. If there are no moves, the game resolves the turn
+   automatically.
+4. Finish all four pawns to win. Dismiss the victory dialog with **OK** and
+   select **New Game** to restart.
 
-`uv sync` creates `.venv`, installs the project in editable mode, and includes
-the `dev` dependency group containing pytest, Ruff, and mypy. `uv run` runs a command
-in that environment, so manual activation is unnecessary. The alternative
-application entry point is `uv run --locked python -m Ludo.main`.
+Use **Tab** or **Shift+Tab** to move between controls and **Space** to press
+a focused button. After rolling, focus moves to the first legal pawn button.
+Use the arrow keys to change the player-count selector. Pawn buttons expose
+the owner's name, pawn number, and position to assistive technology.
 
-The `--locked` flag rejects outdated lockfiles instead of silently changing
-them. After intentionally changing dependencies, run `uv lock` and
-`uv sync --locked`, then commit both `pyproject.toml` and `uv.lock`.
+## Linux startup errors
 
-## Playing a game
-
-1. The application starts with Red as a human and three bot opponents.
-   Select one to four humans under **Players for New Game**, then press
-   **New Game**. The first selected colors are human; bots fill the remaining
-   seats, so GUI-created games always have four players.
-2. The right sidebar shows the active player, player colors, finished-pawn
-   counts, the last dice result and its owner, and the current action prompt.
-3. Press **Roll Dice**, then left-click a pawn with a gold ring. The button
-   remains disabled until the required move is completed. Even if only one
-   pawn can move, choose it by clicking.
-4. The board updates immediately. A dark outline marks the pawn just moved.
-   Captures, bonus rolls, and player changes are explained in the status text.
-   An unplayable roll automatically passes the turn, or keeps the extra roll
-   after a six.
-5. The first player to finish four pawns receives a victory notification.
-   Dismiss it with **OK**, then use **New Game** to play again. New Game can
-   also immediately restart an unfinished game.
-
-Changing the human count takes effect only when New Game is pressed. New
-rosters use Red, Blue, Green, Yellow in that order. The selector displays the
-human count rather than the total number of seats. Smaller windows provide
-a scrollable sidebar so all controls remain accessible. Manual rolls and pawn
-selection are disabled while a bot is playing.
-
-## Linux environment troubleshooting
-
-Qt's X11 backend needs native libraries in addition to the Python wheels.
-If startup reports that the `xcb` plugin cannot load and
-`libxcb-cursor.so.0` is missing, install the distribution's cursor library.
-On Debian/Ubuntu:
+If the error names `libEGL.so.1`, `libGL.so.1`, or `libxkbcommon.so.0`,
+install the runtime libraries on Debian or Ubuntu.
 
 ```bash
-sudo apt install libxcb-cursor0
+sudo apt install libegl1 libgl1 libxkbcommon0
 ```
+
+If Qt's X11 `xcb` plugin reports a missing cursor library, install
+`libxcb-cursor0`. Qt lists the other system dependencies in its
+[Linux requirements](https://doc.qt.io/qt-6/linux-requirements.html).
 
 [Back to the README](../README.md)

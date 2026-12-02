@@ -18,8 +18,6 @@ from Ludo.core.state import GameState
 
 __all__ = ("Game", "GameEngine")
 
-_MIN_NEW_GAME_PLAYERS = 2
-
 
 class GameEngine:
     """Own a game snapshot and accept only valid roll/move operations."""
@@ -121,7 +119,7 @@ class GameEngine:
             winner.
         """
         roster_error = (
-            f"Provide a sequence of {_MIN_NEW_GAME_PLAYERS} to "
+            f"Provide a sequence of {GameState.MIN_PLAYERS} to "
             f"{GameState.MAX_PLAYERS} colors."
         )
         if isinstance(colors, (str, bytes)):
@@ -140,7 +138,7 @@ class GameEngine:
             raise InvalidSetupError("Colors must be distinct.")
 
         if (
-            not _MIN_NEW_GAME_PLAYERS
+            not GameState.MIN_PLAYERS
             <= len(parsed_colors)
             <= GameState.MAX_PLAYERS
         ):
@@ -257,9 +255,10 @@ class GameEngine:
         Returns:
             True when the current player is a bot and there is no winner.
         """
-        if self._state.winner is not None or self.active_player is None:
-            return False
-        return self.active_player.role == PlayerRole.BOT
+        return (
+            self._state.winner is None
+            and self.active_player.role == PlayerRole.BOT
+        )
 
     def step_bot(self) -> bool:
         """Execute a single atomic bot action (either roll or move).
@@ -274,12 +273,9 @@ class GameEngine:
             self.roll_dice()
             return True
 
-        legal = self.legal_moves()
-        if not legal:
-            return True
-
+        # A validated pending roll always has a legal move.
         chosen = Bot.choose_pawn(
-            self.active_player, self._state.pending_roll, legal
+            self.active_player, self._state.pending_roll, self.legal_moves()
         )
         self.move_pawn(chosen)
         return True

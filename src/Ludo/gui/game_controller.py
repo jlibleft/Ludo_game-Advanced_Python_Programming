@@ -137,7 +137,7 @@ class GameController(QObject):
         if self.legal_moves:
             self._message = (
                 f"{roller.value.title()} rolled {rolled_value}. "
-                "Choose a highlighted pawn."
+                "Choose a pawn on the board or in the sidebar."
             )
         elif self.state.active_player.color == roller:
             self._message = (
@@ -218,7 +218,6 @@ class GameController(QObject):
         self._reset_feedback()
         self._message = f"New game. {self._turn_prompt()}"
         self.updated.emit()
-        self._schedule_bot()
 
     def load_state(self, state: GameState) -> None:
         """Replace the playable game with a validated in-memory snapshot.
@@ -244,7 +243,9 @@ class GameController(QObject):
         if self.is_bot_turn:
             return f"{color_name} (bot) is playing."
         if self.legal_moves:
-            return f"{color_name}: choose a highlighted pawn."
+            return (
+                f"{color_name}: choose a pawn on the board or in the sidebar."
+            )
         return f"{color_name}'s turn. Roll the die."
 
     def _reset_feedback(self) -> None:
@@ -337,4 +338,3 @@ class GameController(QObject):
         self.updated.emit()
         if self.state.winner is not None:
             self.game_won.emit(self.state.winner.value)
-        self._schedule_bot()

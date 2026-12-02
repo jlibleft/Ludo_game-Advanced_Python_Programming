@@ -1,13 +1,13 @@
 # Ludo (Chińczyk) desktop
 
-A Python and PySide6 desktop game for the Advanced Python Programming course.
-Play locally with one to four humans. Bot opponents fill the remaining seats.
+A desktop implementation of Ludo built with Python and PySide6. Play locally
+with one to four people. Bot opponents fill the remaining seats.
 
-With Python 3.11+ and [uv](https://docs.astral.sh/uv/getting-started/installation/),
-run these commands from the repository root:
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run
+these commands from the repository root. uv can install Python 3.11 for you.
 
 ```bash
-uv sync --locked
+uv sync --locked --python 3.11
 uv run --locked python tools/configure_cache.py
 uv run --locked ludo
 ```
@@ -19,4 +19,3 @@ On later runs, use `uv run --locked ludo`.
 - [Architecture](docs/architecture.md) walks through the files, classes, and a complete turn.
 - [Development](docs/development.md) explains Ruff, mypy, CI, packaging, and caches.
 - [Testing](docs/testing.md) explains the test suite and how to run it.
-- [Project review](docs/project-review.md) records the Stage 4.5 review and professor feedback.

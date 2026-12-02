@@ -7,7 +7,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPen, QRadialGradient
 
 from Ludo.core.player import PlayerColor
 from Ludo.gui.board_geometry import PawnPlacement
-from Ludo.gui.styles import PLAYER_COLORS
+from Ludo.gui.styles import BOARD_LABEL_COLOR, PLAYER_COLORS
 
 __all__ = ("PawnRenderer",)
 
@@ -108,12 +108,7 @@ class PawnRenderer:
             font.setPixelSize(label_size)
             font.setWeight(QFont.Weight.Bold)
             painter.setFont(font)
-            label_color = (
-                "#594219"
-                if placement.color == PlayerColor.YELLOW
-                else "#ffffff"
-            )
-            painter.setPen(QColor(label_color))
+            painter.setPen(QColor(BOARD_LABEL_COLOR))
             painter.drawText(
                 circle,
                 Qt.AlignmentFlag.AlignCenter,

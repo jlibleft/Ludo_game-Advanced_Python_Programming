@@ -5,7 +5,15 @@ from types import MappingProxyType
 
 from Ludo.core.player import PlayerColor
 
-__all__ = ("APPLICATION_STYLE", "PLAYER_COLORS", "PLAYER_TINTS")
+__all__ = (
+    "APPLICATION_STYLE",
+    "BOARD_LABEL_COLOR",
+    "PLAYER_COLORS",
+    "PLAYER_TEXT_COLORS",
+    "PLAYER_TINTS",
+)
+
+BOARD_LABEL_COLOR = "#0b1424"
 
 PLAYER_COLORS: Mapping[PlayerColor, str] = MappingProxyType(
     {
@@ -22,6 +30,15 @@ PLAYER_TINTS: Mapping[PlayerColor, str] = MappingProxyType(
         PlayerColor.BLUE: "#e8f0fc",
         PlayerColor.GREEN: "#e3f3ee",
         PlayerColor.YELLOW: "#fff4d8",
+    }
+)
+
+PLAYER_TEXT_COLORS: Mapping[PlayerColor, str] = MappingProxyType(
+    {
+        PlayerColor.RED: "#9b3040",
+        PlayerColor.BLUE: "#295489",
+        PlayerColor.GREEN: "#1d6757",
+        PlayerColor.YELLOW: "#78580f",
     }
 )
 
@@ -54,7 +71,7 @@ QLabel[role="legend"] {
     font-weight: 600;
 }
 QLabel#safeLegend {
-    color: #718096;
+    color: #56657a;
     font-size: 12px;
 }
 QStatusBar {
@@ -72,12 +89,12 @@ QScrollArea#sidebarScroll {
     border: none;
 }
 QLabel[role="sectionHeading"] {
-    color: #718096;
+    color: #56657a;
     font-size: 11px;
     font-weight: 700;
 }
 QLabel[role="muted"] {
-    color: #718096;
+    color: #56657a;
     font-size: 12px;
 }
 QLabel#activePlayer {
@@ -124,11 +141,27 @@ QPushButton#newGameButton {
 QPushButton#newGameButton:hover {
     background-color: #eef3fa;
 }
+QPushButton[role="pawnChoice"] {
+    background-color: #f8faff;
+    border: 1px solid #cbd6e5;
+    padding: 6px;
+}
+QPushButton[role="pawnChoice"]:hover {
+    background-color: #e9eef6;
+}
+QPushButton[role="pawnChoice"]:disabled {
+    background-color: #f4f6fa;
+    color: #7d8aa0;
+}
 QComboBox {
     background-color: #f8faff;
     border: 1px solid #d7e0ec;
     border-radius: 8px;
     padding: 7px;
+}
+QPushButton#rollDiceButton:focus, QPushButton#newGameButton:focus,
+QPushButton[role="pawnChoice"]:focus, QComboBox:focus {
+    border: 2px solid #4f83c2;
 }
 QScrollBar:vertical {
     background: transparent;
@@ -147,5 +180,5 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
 
 APPLICATION_STYLE += "\n".join(
     f'QLabel[playerColor="{color.value}"] {{ color: {value}; }}'
-    for color, value in PLAYER_COLORS.items()
+    for color, value in PLAYER_TEXT_COLORS.items()
 )

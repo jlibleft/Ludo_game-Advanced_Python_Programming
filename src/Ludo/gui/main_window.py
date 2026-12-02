@@ -109,6 +109,7 @@ class MainWindow(QMainWindow):
         self._victory_dialog.setStandardButtons(QMessageBox.StandardButton.Ok)
         self._victory_dialog.setWindowModality(Qt.WindowModality.WindowModal)
         self._sidebar.roll_requested.connect(self.controller.roll_dice)
+        self._sidebar.pawn_requested.connect(self._select_active_pawn)
         self._sidebar.new_game_requested.connect(self._start_new_game)
         self.board_widget.pawn_clicked.connect(self.controller.move_pawn)
         self.controller.updated.connect(self._refresh_view)
@@ -138,8 +139,9 @@ class MainWindow(QMainWindow):
         """Synchronize board, input permissions, sidebar, and action feedback."""
         controller = self.controller
         state = controller.state
+        legal_moves = controller.legal_moves
         self.board_widget.set_state(state)
-        self.board_widget.set_available_moves(controller.legal_moves)
+        self.board_widget.set_available_moves(legal_moves)
         self.board_widget.set_selected_pawn(controller.selected_pawn)
         self._sidebar.set_turn(
             state,
@@ -147,6 +149,7 @@ class MainWindow(QMainWindow):
             controller.last_roller,
             controller.message,
             controller.can_roll,
+            legal_moves=legal_moves,
         )
         pawn_count = sum(len(player.pawns) for player in state.players)
         self._roster_summary.setText(
@@ -155,6 +158,16 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(controller.message)
         if state.winner is None:
             self._victory_dialog.close()
+
+    @Slot(int)
+    def _select_active_pawn(self, pawn_id: int) -> None:
+        """Send a sidebar selection through the same action as a board click.
+
+        Args:
+            pawn_id: The active player's zero-based pawn ID.
+        """
+        color = self.controller.state.active_player.color
+        self.controller.move_pawn(color.value, pawn_id)
 
     @Slot()
     def _start_new_game(self) -> None:

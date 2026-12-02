@@ -251,6 +251,40 @@ def test_roll_move_bonus_and_turn_switch_stay_synchronized(
     assert window.board_widget.state is engine.state
 
 
+def test_human_can_roll_and_move_using_the_keyboard(
+    make_window: _WindowFactory,
+) -> None:
+    """Use native keyboard controls to roll, select, and move a pawn.
+
+    Args:
+        make_window: The game-window factory fixture.
+    """
+    window = make_window(_game([6, 2]))
+    roll_button = _button(window)
+    first_pawn = _button(window, "movePawn1Button")
+    second_pawn = _button(window, "movePawn2Button")
+    assert not first_pawn.isVisible()
+    roll_button.setFocus()
+
+    QTest.keyClick(roll_button, Qt.Key.Key_Space)
+    assert first_pawn.hasFocus()
+    assert second_pawn.accessibleName() == "Move Red pawn 2"
+    assert second_pawn.accessibleDescription() == "In base"
+    QTest.keyClick(first_pawn, Qt.Key.Key_Tab)
+    assert second_pawn.hasFocus()
+    QTest.keyClick(second_pawn, Qt.Key.Key_Space)
+    assert window.controller.state.active_player.pawns[1].progress == 0
+    assert roll_button.hasFocus()
+
+    QTest.keyClick(roll_button, Qt.Key.Key_Space)
+    assert second_pawn.hasFocus()
+    assert not first_pawn.isEnabled()
+    QTest.keyClick(second_pawn, Qt.Key.Key_Space)
+    assert window.controller.state.players[0].pawns[1].progress == 2
+    assert window.controller.state.active_player.color == PlayerColor.BLUE
+    assert roll_button.hasFocus()
+
+
 def test_invalid_mouse_and_forged_controller_selections_preserve_the_turn(
     make_window: _WindowFactory,
 ) -> None:
@@ -438,6 +472,7 @@ def test_bot_turns_disable_manual_rolls_and_pawn_selection(
     assert engine.legal_moves() == (0, 1, 2, 3)
     assert window.controller.legal_moves == ()
     assert window.board_widget.movable_pawn_ids == ()
+    assert not _button(window, "movePawn1Button").isVisible()
     window.controller.move_pawn("red", 0)
     _click_pawn(window, PlayerColor.RED, 0)
     assert engine.state is pending

@@ -19,7 +19,7 @@ from Ludo.core.player import PlayerColor
 from Ludo.core.state import GameState
 from Ludo.gui.board_geometry import BoardGeometry, GridCell, PawnPlacement
 from Ludo.gui.pawn_renderer import PawnRenderer
-from Ludo.gui.styles import PLAYER_COLORS, PLAYER_TINTS
+from Ludo.gui.styles import BOARD_LABEL_COLOR, PLAYER_COLORS, PLAYER_TINTS
 
 __all__ = ("BoardWidget",)
 
@@ -360,9 +360,7 @@ class BoardWidget(QWidget):
             QFont.SpacingType.AbsoluteSpacing, letter_spacing
         )
         painter.setFont(font)
-        painter.setPen(
-            QColor("#594219" if color == PlayerColor.YELLOW else "#ffffff")
-        )
+        painter.setPen(QColor(BOARD_LABEL_COLOR))
         label_left, label_top = column + 0.5, row + 0.3
         label_width, label_height = 5, 0.8
         painter.drawText(
