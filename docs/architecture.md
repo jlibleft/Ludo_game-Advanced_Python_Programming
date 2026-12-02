@@ -46,8 +46,9 @@ widgets or start the application.
    report captures and emits `updated`. The window refreshes both views.
    A win disables play and opens a dialog.
 
-Bots use the same movement rules. A single-shot Qt timer runs one bot roll
-or move at a time. Resetting, loading, closing, reaching a human turn, or
+Humans and bots share the controller's roll and move feedback. A single-shot
+Qt timer triggers one bot action, then the state update schedules the next
+action if needed. Resetting, loading, closing, reaching a human turn, or
 winning cancels the queued action. Tests can also call `GameEngine.step_bot()`
 without Qt.
 

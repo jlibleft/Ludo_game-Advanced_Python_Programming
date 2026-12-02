@@ -7,7 +7,7 @@ from PySide6.QtCore import QObject, QTimer, Signal, Slot
 from Ludo.core.bot import Bot
 from Ludo.core.exceptions import GameError
 from Ludo.core.game import GameEngine
-from Ludo.core.player import PlayerColor
+from Ludo.core.player import Player, PlayerColor, PlayerRole
 from Ludo.core.state import GameState
 
 BOT_DELAY_MS = 1500
@@ -122,33 +122,26 @@ class GameController(QObject):
 
     @Slot()
     def roll_dice(self) -> None:
-        """Ask the engine to roll and report its move or turn outcome."""
-        if self.is_bot_turn:
-            return
-        roller = self.state.active_player.color
+        """Accept manual rolls during a human turn."""
+        if not self.is_bot_turn:
+            self._roll_active_player()
+
+    def _roll_active_player(self) -> None:
+        """Roll through the engine and report the next action."""
+        roller = self.state.active_player
         try:
             rolled_value = self._engine.roll_dice()
         except GameError as error:
             self._reject(error)
             return
         self._last_roll = rolled_value
-        self._last_roller = roller
+        self._last_roller = roller.color
         self._selected_pawn = None
-        if self.legal_moves:
-            self._message = (
-                f"{roller.value.title()} rolled {rolled_value}. "
-                "Choose a pawn on the board or in the sidebar."
-            )
-        elif self.state.active_player.color == roller:
-            self._message = (
-                f"{roller.value.title()} rolled {rolled_value}. "
-                "No legal moves; roll again."
-            )
-        else:
-            self._message = (
-                f"{roller.value.title()} rolled {rolled_value}. "
-                f"No legal moves. {self._turn_prompt()}"
-            )
+        name = self._player_label(roller)
+        self._message = f"{name} rolled {rolled_value}. "
+        if self.state.pending_roll is None:
+            self._message += "No legal moves. "
+        self._message += self._turn_prompt()
         self.updated.emit()
 
     @Slot(str, int)
@@ -161,32 +154,39 @@ class GameController(QObject):
         """
         if self.is_bot_turn:
             return
-        before = self.state
-        mover = before.active_player.color
-        if color_name != mover.value:
+        if color_name != self.state.active_player.color.value:
             self._message = (
                 "Only the active player's highlighted pawns can move."
             )
             self.updated.emit()
             return
+        self._move_active_pawn(pawn_id)
+
+    def _move_active_pawn(self, pawn_id: int) -> None:
+        """Apply the move, report captures, and announce any winner.
+
+        Args:
+            pawn_id: The active player's selected pawn ID.
+        """
+        before = self.state
+        mover = before.active_player
         try:
             self._engine.move_pawn(pawn_id)
         except GameError as error:
             self._reject(error)
             return
-        self._selected_pawn = (mover, pawn_id)
-        captured = self._capture_count(before, self.state, mover)
-        action = f"{mover.value.title()} moved pawn {pawn_id + 1}."
+        self._selected_pawn = (mover.color, pawn_id)
+        captured = self._capture_count(before, self.state, mover.color)
+        name = self._player_label(mover)
+        action = f"{name} moved pawn {pawn_id + 1}."
         if captured:
             noun = "pawn" if captured == 1 else "pawns"
             action += f" Captured {captured} opponent {noun}."
         if (
             self.state.winner is None
-            and self.state.active_player.color == mover
+            and self.state.active_player.color == mover.color
         ):
-            self._message = (
-                f"{action} {mover.value.title()} gets another roll."
-            )
+            self._message = f"{action} {name} gets another roll."
         else:
             self._message = f"{action} {self._turn_prompt()}"
         self.updated.emit()
@@ -237,16 +237,28 @@ class GameController(QObject):
         Returns:
             A winner message, pawn-selection instruction, or rolling prompt.
         """
-        color_name = self.state.active_player.color.value.title()
+        player = self.state.active_player
+        name = self._player_label(player)
         if self.state.winner is not None:
-            return f"{color_name} wins! All four pawns are finished."
+            return f"{name} wins! All four pawns are finished."
         if self.is_bot_turn:
-            return f"{color_name} (bot) is playing."
+            return f"{name} is playing."
         if self.legal_moves:
-            return (
-                f"{color_name}: choose a pawn on the board or in the sidebar."
-            )
-        return f"{color_name}'s turn. Roll the die."
+            return f"{name}: choose a pawn on the board or in the sidebar."
+        return f"{name}'s turn. Roll the die."
+
+    @staticmethod
+    def _player_label(player: Player) -> str:
+        """Format a player name for action feedback.
+
+        Args:
+            player: The participant described in the message.
+
+        Returns:
+            The color name with a bot label where applicable.
+        """
+        name = player.color.value.title()
+        return f"{name} (bot)" if player.role == PlayerRole.BOT else name
 
     def _reset_feedback(self) -> None:
         """Reset die feedback from the snapshot and clear pawn selection."""
@@ -308,33 +320,11 @@ class GameController(QObject):
         """Perform one bot action (a roll or a move), then publish it."""
         if not self.is_bot_turn:
             return
-        player = self.state.active_player
-        color = player.color
-        try:
-            if self._engine.can_roll:
-                value = self._engine.roll_dice()
-                self._last_roll = value
-                self._last_roller = color
-                self._selected_pawn = None
-                self._message = f"{color.value.title()} (bot) rolled {value}."
-            else:
-                roll = self.state.pending_roll
-                # An unfinished turn only blocks rolling with a pending die.
-                assert roll is not None
-                legal = self._engine.legal_moves()
-                pawn_id = Bot.choose_pawn(player, roll, legal)
-                before = self.state
-                self._engine.move_pawn(pawn_id)
-                self._selected_pawn = (color, pawn_id)
-                captured = self._capture_count(before, self.state, color)
-                self._message = (
-                    f"{color.value.title()} (bot) moved pawn {pawn_id + 1}."
-                )
-                if captured:
-                    self._message += f" Captured {captured}."
-        except GameError as error:
-            self._reject(error)
+        roll = self.state.pending_roll
+        if roll is None:
+            self._roll_active_player()
             return
-        self.updated.emit()
-        if self.state.winner is not None:
-            self.game_won.emit(self.state.winner.value)
+        pawn_id = Bot.choose_pawn(
+            self.state.active_player, roll, self._engine.legal_moves()
+        )
+        self._move_active_pawn(pawn_id)

@@ -155,7 +155,6 @@ class MainWindow(QMainWindow):
         self._roster_summary.setText(
             f"{len(state.players)} players · {pawn_count} pawns"
         )
-        self.statusBar().showMessage(controller.message)
         if state.winner is None:
             self._victory_dialog.close()
 

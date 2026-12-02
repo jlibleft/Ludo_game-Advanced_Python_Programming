@@ -74,11 +74,6 @@ QLabel#safeLegend {
     color: #56657a;
     font-size: 12px;
 }
-QStatusBar {
-    background-color: #ffffff;
-    border-top: 1px solid #e2e7ef;
-    color: #66758a;
-}
 QFrame#gameSidebar {
     background-color: #ffffff;
     border: 1px solid #dfe6ef;

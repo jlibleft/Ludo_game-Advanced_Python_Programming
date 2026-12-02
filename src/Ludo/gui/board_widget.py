@@ -415,24 +415,19 @@ class BoardWidget(QWidget):
             _ACCENT_PEN_MIN_PIXELS, scale * _ACCENT_PEN_CELL_RATIO
         )
         for color, cells in geometry.HOME_STRETCHES.items():
-            shade = QColor(PLAYER_COLORS[color])
+            fill = QColor(PLAYER_TINTS[color])
+            border = fill.darker(lane_border_darkness)
+            shade = QColor(PLAYER_COLORS[color]).lighter(arrow_lightness)
+            arrow_pen = QPen(shade, accent_width)
             direction_x, direction_y = geometry.HOME_DIRECTIONS[color]
+            direction = QPointF(direction_x, direction_y)
+            normal = QPointF(-direction_y, direction_x)
             for cell in cells:
-                self._paint_cell(
-                    painter,
-                    geometry,
-                    cell,
-                    QColor(PLAYER_TINTS[color]),
-                    QColor(PLAYER_TINTS[color]).darker(lane_border_darkness),
-                )
+                self._paint_cell(painter, geometry, cell, fill, border)
                 center = QPointF(*geometry.cell_center(cell))
-                direction = QPointF(direction_x, direction_y)
-                normal = QPointF(-direction_y, direction_x)
                 tip = center + direction * arrow_tip_length
                 tail = center - direction * arrow_tail_length
-                painter.setPen(
-                    QPen(shade.lighter(arrow_lightness), accent_width)
-                )
+                painter.setPen(arrow_pen)
                 painter.drawPolyline(
                     QPolygonF(
                         [

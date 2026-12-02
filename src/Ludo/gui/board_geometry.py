@@ -39,11 +39,12 @@ _RED_TRACK_QUARTER: tuple[GridCell, ...] = (
     (0, 6),
     (0, 7),
 )
+# Arrange finished pawns in the colored cell at the mouth of the finish.
 _RED_FINISH_SLOTS: tuple[Point, ...] = (
-    (6.4, 6.75),
-    (6.4, 7.25),
-    (6.4, 7.75),
-    (6.4, 8.25),
+    (6.25, 7.25),
+    (6.75, 7.25),
+    (6.25, 7.75),
+    (6.75, 7.75),
 )
 
 
@@ -115,6 +116,7 @@ class BoardGeometry:
 
     GRID_SIZE: ClassVar[int] = _GRID_SIZE
     BASE_SIZE: ClassVar[int] = 6
+    _FAR_BASE_ORIGIN: ClassVar[int] = GRID_SIZE - BASE_SIZE
     SHARED_TRACK: ClassVar[tuple[GridCell, ...]] = tuple(
         _rotate_cell(cell, quarter_turn)
         for quarter_turn in range(_QUARTER_TURNS_PER_ROTATION)
@@ -126,9 +128,9 @@ class BoardGeometry:
     BASE_ORIGINS: ClassVar[Mapping[PlayerColor, GridCell]] = MappingProxyType(
         {
             PlayerColor.RED: (0, 0),
-            PlayerColor.BLUE: (0, 9),
-            PlayerColor.GREEN: (9, 9),
-            PlayerColor.YELLOW: (9, 0),
+            PlayerColor.BLUE: (0, _FAR_BASE_ORIGIN),
+            PlayerColor.GREEN: (_FAR_BASE_ORIGIN, _FAR_BASE_ORIGIN),
+            PlayerColor.YELLOW: (_FAR_BASE_ORIGIN, 0),
         }
     )
     HOME_STRETCHES: ClassVar[Mapping[PlayerColor, tuple[GridCell, ...]]] = (

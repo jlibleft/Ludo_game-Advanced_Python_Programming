@@ -109,6 +109,12 @@ def test_private_home_stretches_follow_the_complete_shared_route(
 def test_base_and_finish_pawns_have_separate_dedicated_slots() -> None:
     """Verify that each of 16 pawns has distinct base and finish locations."""
     geometry = BoardGeometry(750, 750)
+    finish_cells = {
+        PlayerColor.RED: (7, 6),
+        PlayerColor.BLUE: (6, 7),
+        PlayerColor.GREEN: (7, 8),
+        PlayerColor.YELLOW: (8, 7),
+    }
     bases, finishes = set(), set()
     for color in PlayerColor:
         player = Player(color)
@@ -120,9 +126,7 @@ def test_base_and_finish_pawns_have_separate_dedicated_slots() -> None:
             bases.add(geometry.pawn_center(player, base))
             finish = geometry.pawn_center(player, finished)
             finishes.add(finish)
-            assert geometry.cell_at(*finish) in {
-                (row, column) for row in range(6, 9) for column in range(6, 9)
-            }
+            assert geometry.cell_at(*finish) == finish_cells[color]
     assert len(bases) == len(finishes) == 16
     assert bases.isdisjoint(finishes)
 

@@ -223,17 +223,19 @@ class GameEngine:
         roll = self._state.pending_roll
         if roll is None:
             raise InvalidTurnError("Roll the die before choosing a pawn.")
-        if type(pawn_id) is not int or pawn_id not in self.legal_moves():
-            raise InvalidMoveError("Choose a pawn ID from legal_moves().")
-
-        pawn = self.active_player.pawns[pawn_id]
+        player = self.active_player
+        if type(pawn_id) is not int or not 0 <= pawn_id < len(player.pawns):
+            raise InvalidMoveError("Pawn ID is out of range.")
+        pawn = player.pawns[pawn_id]
         destination = Board.destination(pawn.progress, roll)
-        # Membership in legal_moves guarantees a destination exists.
-        assert destination is not None
+        if destination is None:
+            raise InvalidMoveError(
+                "This pawn cannot move with the pending roll."
+            )
         moved_pawn = replace(pawn, progress=destination)
-        updated_pawns = list(self.active_player.pawns)
+        updated_pawns = list(player.pawns)
         updated_pawns[pawn_id] = moved_pawn
-        moved_player = replace(self.active_player, pawns=tuple(updated_pawns))
+        moved_player = replace(player, pawns=tuple(updated_pawns))
         players = self._players_after_capture(moved_player, moved_pawn)
         winner = moved_player.color if moved_player.has_won else None
         state = GameState(
